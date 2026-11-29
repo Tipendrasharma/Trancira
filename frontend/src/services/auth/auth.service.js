@@ -31,4 +31,21 @@ export const authService = {
     const response = await apiClient.post('/auth/refresh');
     return response.data;
   },
+
+  // File: frontend/src/services/auth/auth.service.js ke andar ye do methods add karein:
+
+  verifyOtp: async ({ email, otp }) => {
+    const response = await apiClient.post('/auth/verify-otp', { email, otp });
+    return response.data;
+  },
+
+  resendOtp: async (email) => {
+    const response = await apiClient.post('/auth/resend-otp', { email });
+    return response.data;
+  },
+
+   googleAuth: async ({ credential, code }) => {
+    const response = await apiClient.post('/auth/google', { credential, code });
+    return response.data;
+  },
 };

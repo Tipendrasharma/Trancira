@@ -3,6 +3,7 @@ import fs from "fs/promises";
 import mongoose from "mongoose";
 import { generateTranscript } from "../services/transcript.engine.js";
 import { generateSRT, generateVTT } from "../utils/subtitle.utils.js";
+import { isYouTubeUrl, getYouTubeCaptions } from "../providers/youtubeCaption.provider.js";
 
 async function generateTranscriptService({ file, body, user }) {
   try {
@@ -36,19 +37,41 @@ async function generateTranscriptService({ file, body, user }) {
       };
     }
 
-    if (body.videoUrl) {
-    const transcriptData = await generateTranscript({
-    file: null,
-    videoUrl: body.videoUrl,
-    language: body.language,
-    prompt: body.prompt,
-});
+  if (body.videoUrl) {
+      let transcriptData = null;
 
+      // =========================================================================
+      // STEP 1: HYBRID PIPELINE - TRY FAST CAPTION EXTRACTION (1-2s, ₹0 COST)
+      // =========================================================================
+      if (isYouTubeUrl(body.videoUrl)) {
+        console.log("⚡ Checking for existing YouTube captions...");
+        transcriptData = await getYouTubeCaptions(body.videoUrl);
+        if (transcriptData) {
+          console.log("✅ Captions found! Transcribed in 1 second via YouTube Captions.");
+        }
+      }
+
+      // =========================================================================
+      // STEP 2: FALLBACK - AGAR CAPTIONS NAHI HAIN TO WHISPER AI CHALAYEIN
+      // =========================================================================
+      if (!transcriptData) {
+        console.log("🎙️ No captions available. Triggering Groq Whisper AI...");
+        transcriptData = await generateTranscript({
+          file: null,
+          videoUrl: body.videoUrl,
+          language: body.language,
+          prompt: body.prompt,
+        });
+      }
+
+      // =========================================================================
+      // STEP 3: NORMALIZE & SAVE IN MONGODB (Exact same schema)
+      // =========================================================================
       const transcript = await Transcript.create({
-        user: user.id,
+        user: user.id || user._id,
         originalFileName: body.videoUrl,
         source: "video-url",
-        provider: transcriptData.provider,
+        provider: transcriptData.provider, // "youtube-captions" ya "groq"
         language: transcriptData.language,
         languageProbability: transcriptData.languageProbability,
         transcript: transcriptData.text,
@@ -67,20 +90,14 @@ async function generateTranscriptService({ file, body, user }) {
   }
 }
 
-async function getTranscriptHistoryService(user) {
-  const transcripts = await Transcript.find({
-    user: user.id,
-  }).sort({
-    createdAt: -1,
-  });
+ async function getTranscriptHistoryService(user) {
+  const userId = user.id || user._id;
 
-  return {
-    success: true,
-
-    transcripts,
-  };
-}
-
+  return await Transcript.find({ user: userId })
+    .select("-segments")           
+    .sort({ createdAt: -1 })       
+    .lean();    
+}                   
 async function getTranscriptByIdService(transcriptId, user) {
   const transcript = await Transcript.findOne({
     _id: transcriptId,
@@ -169,43 +186,29 @@ async function downloadTranscriptService({
   }
 }
 
-async function searchTranscriptService({ search, user }) {
-  
-  if (!search?.trim()) {
-    throw new Error("Search query is required.");
+ async function searchTranscriptService({ search, user }) {
+  const userId = user.id || user._id;
+
+  if (!search || !search.trim()) {
+    return await getTranscriptHistoryService(user);
   }
-  const keyword = search.trim();
 
-  const transcripts = await Transcript.find({
-    user: user.id,
+  const cleanQuery = search.trim();
 
+  return await Transcript.find({
+    user: userId,
     $or: [
-      {
-        transcript: {
-          $regex: keyword,
-          $options: "i",
-        },
-      },
-
-      {
-        originalFileName: {
-          $regex: keyword,
-          $options: "i",
-        },
-      },
+      { originalFileName: { $regex: cleanQuery, $options: "i" } },
+      { transcript: { $regex: cleanQuery, $options: "i" } },
     ],
-  }).sort({
-    createdAt: -1,
-  });
-
-  return {
-    success: true,
-
-    count: transcripts.length,
-
-    transcripts,
-  };
+  })
+    .select("-segments")           // Exclude heavy segments
+    .sort({ createdAt: -1 })       // Index aligned
+    .limit(50)                   
+    .lean();
 }
+
+
 
 export {
   generateTranscriptService,

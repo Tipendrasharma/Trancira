@@ -8,13 +8,18 @@ async function generateTranscript({ file, videoUrl, language, prompt }) {
   let audioPath = null;
   let downloadedAudioPath = null;
   let extractedAudioPath = null;
-
+   
   try {
+
+    console.log("Step 1 : generateTranscript started");
     if (videoUrl) {
+      console.log("Step 1 : generateTranscript started");
       downloadedAudioPath = await downloadVideo(videoUrl);
+      
 
       audioPath = downloadedAudioPath;
     } else if (file?.mimetype.startsWith("video/")) {
+       console.log("Processing uploaded file...");
       extractedAudioPath = await extractAudioFromVideo(file.path);
 
       audioPath = extractedAudioPath;
@@ -30,6 +35,7 @@ async function generateTranscript({ file, videoUrl, language, prompt }) {
       language,
       prompt,
     });
+    console.log("Provider Finished");
 
     return transcript;
   } finally {

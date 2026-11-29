@@ -104,10 +104,23 @@ async function searchTranscript(req, res, next) {
 
 }
 
+async function getPublicTranscriptById(req, res, next) {
+  try {
+    const transcript = await Transcript.findById(req.params.id).lean();
+    if (!transcript) {
+      return res.status(404).json({ success: false, message: "Transcript not found" });
+    }
+    return res.status(200).json({ success: true, transcript });
+  } catch (error) {
+    next(error);
+  }
+}
+
 export default {
   generateTranscript,
   getTranscriptHistory,
   getTranscriptById,
+  getPublicTranscriptById,
   deleteTranscript,
   downloadTranscript,
   searchTranscript,

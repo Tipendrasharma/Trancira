@@ -1,6 +1,13 @@
 import { spawn } from "node:child_process";
 import path from "node:path";
 
+
+async function generateTranscript({
+    audioPath
+}) {
+
+    return await transcribe(audioPath);
+}
 async function transcribe(audioPath) {
   return new Promise((resolve, reject) => {
 
@@ -50,5 +57,5 @@ async function transcribe(audioPath) {
   });
 }
 export default {
-  transcribe
+  generateTranscript
 };

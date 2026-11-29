@@ -1,16 +1,38 @@
-import { useState } from 'react';
+// File: frontend/src/pages/auth/RegisterPage.jsx
+
+import { useState, useRef, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import toast from 'react-hot-toast';
-import { Loader2, Eye, EyeOff } from 'lucide-react';
+import { 
+  CircleNotch, 
+  Eye, 
+  EyeSlash, 
+  ArrowRight, 
+  EnvelopeSimple, 
+  ArrowLeft 
+} from '@phosphor-icons/react';
 
 import { authService } from '../../services/auth/auth.service';
 import { useAuth } from '../../contexts/AuthContext';
+import GoogleAuthButton from '../../components/auth/GoogleAuthButton';
+
 
 export default function RegisterPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [serverError, setServerError] = useState('');
+  
+  // Stages: 'form' | 'otp'
+  const [stage, setStage] = useState('form');
+  const [registeredEmail, setRegisteredEmail] = useState('');
+  
+  // 6-Digit OTP State
+  const [otpValues, setOtpValues] = useState(['', '', '', '', '', '']);
+  const [isVerifying, setIsVerifying] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(60);
+  const inputRefs = useRef([]);
+
   const { checkAuth } = useAuth();
   const navigate = useNavigate();
 
@@ -27,35 +49,98 @@ export default function RegisterPage() {
     mode: 'onTouched',
   });
 
-  const onSubmit = async (data) => {
+  // Countdown timer for resend code
+  useEffect(() => {
+    let timer;
+    if (stage === 'otp' && resendCooldown > 0) {
+      timer = setInterval(() => setResendCooldown((prev) => prev - 1), 1000);
+    }
+    return () => clearInterval(timer);
+  }, [stage, resendCooldown]);
+
+  // 1. Submit Registration Form -> Sends OTP
+  const onRegisterSubmit = async (data) => {
     setServerError('');
     try {
-      // Matches backend: registerValidation (fullName, email, password)
       const payload = {
         fullName: data.fullName.trim(),
         email: data.email.trim().toLowerCase(),
         password: data.password,
       };
 
-      await authService.register(payload);
-      toast.success('Account created successfully');
-
-      // Check auto-session cookie
-      try {
-        await checkAuth();
-        navigate('/dashboard', { replace: true });
-      } catch {
-        navigate('/login', { replace: true });
-      }
+      const res = await authService.register(payload);
+      
+      // Save email and switch to OTP stage
+      setRegisteredEmail(payload.email);
+      setStage('otp');
+      toast.success(res.message || 'Verification code sent to your email!');
     } catch (err) {
-      const backendErrors = err.response?.data?.errors;
-      if (Array.isArray(backendErrors) && backendErrors.length > 0) {
-        setServerError(backendErrors[0].msg);
-      } else {
-        setServerError(
-          err.response?.data?.message || 'Failed to create account. Please check your details.'
-        );
-      }
+      const msg = err.response?.data?.message || 'Registration failed. Please check your details.';
+      setServerError(msg);
+      toast.error(msg);
+    }
+  };
+
+  // 2. Handle 6-Box OTP Input Logic
+  const handleOtpChange = (index, value) => {
+    if (isNaN(value)) return;
+
+    const newOtp = [...otpValues];
+    newOtp[index] = value.slice(-1); // Only take last character
+    setOtpValues(newOtp);
+
+    // Auto-focus next input box
+    if (value && index < 5) {
+      inputRefs.current[index + 1]?.focus();
+    }
+
+    // If all 6 digits entered, auto-verify
+    const completeCode = newOtp.join('');
+    if (completeCode.length === 6) {
+      submitOtpVerification(completeCode);
+    }
+  };
+
+  const handleKeyDown = (index, e) => {
+    if (e.key === 'Backspace' && !otpValues[index] && index > 0) {
+      inputRefs.current[index - 1]?.focus();
+    }
+  };
+
+  // 3. Verify OTP Call
+  const submitOtpVerification = async (codeToVerify) => {
+    const finalOtp = codeToVerify || otpValues.join('');
+    if (finalOtp.length !== 6) {
+      toast.error('Please enter the complete 6-digit code');
+      return;
+    }
+
+    setIsVerifying(true);
+    setServerError('');
+
+    try {
+      await authService.verifyOtp({ email: registeredEmail, otp: finalOtp });
+      toast.success('Email verified! Logging you in...');
+      await checkAuth();
+      navigate('/dashboard', { replace: true });
+    } catch (err) {
+      const msg = err.response?.data?.message || 'Invalid or expired verification code.';
+      setServerError(msg);
+      toast.error(msg);
+    } finally {
+      setIsVerifying(false);
+    }
+  };
+
+  // 4. Resend OTP Call
+  const handleResend = async () => {
+    if (resendCooldown > 0) return;
+    try {
+      await authService.resendOtp(registeredEmail);
+      setResendCooldown(60);
+      toast.success('New 6-digit code dispatched to your email!');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to resend code');
     }
   };
 
@@ -63,210 +148,199 @@ export default function RegisterPage() {
     <div className="min-h-screen w-full flex items-center justify-center bg-[#0c0c0e] px-6 py-12 selection:bg-white selection:text-zinc-950 font-sans">
       <div className="w-full max-w-[420px] mx-auto flex flex-col items-center">
         
-        {/* Header Block */}
-        <div className="text-center w-full mb-8">
-          <h1 className="text-[32px] font-bold tracking-[-0.03em] text-white leading-tight">
-            Create an account
-          </h1>
-          <p className="mt-2 text-[15px] text-zinc-400 font-normal">
-            Already have an account?{' '}
-            <Link
-              to="/login"
-              className="font-medium text-blue-500 hover:text-blue-400 transition-colors"
-            >
-              Log in
-            </Link>
-          </p>
-        </div>
-
-        {/* Soft Error Banner */}
-        <AnimatePresence>
-          {serverError && (
-            <motion.div
-              initial={{ opacity: 0, y: -6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.2 }}
-              className="w-full mb-5 rounded-2xl bg-red-950/40 border border-red-900/50 px-4 py-3 text-center"
-            >
-              <p className="text-[14px] font-medium text-red-400">
-                {serverError}
+        {/* =============================================================== */}
+        {/* STAGE 1: REGISTRATION FORM                                      */}
+        {/* =============================================================== */}
+        {stage === 'form' && (
+          <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="w-full">
+            <div className="text-center w-full mb-8">
+              <h1 className="text-[32px] font-bold tracking-[-0.03em] text-white leading-tight">
+                Create an account
+              </h1>
+              <p className="mt-2 text-[15px] text-zinc-400 font-normal">
+                Already have an account?{' '}
+                <Link to="/login" className="font-medium text-blue-500 hover:text-blue-400 transition-colors">
+                  Log in
+                </Link>
               </p>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* Form */}
-        <form onSubmit={handleSubmit(onSubmit)} className="w-full space-y-3.5" noValidate>
-          
-          {/* Full Name (3-50 chars) */}
-          <div>
-            <input
-              type="text"
-              placeholder="Full name"
-              aria-label="Full name"
-              aria-invalid={!!errors.fullName}
-              className={`w-full h-[52px] px-4 rounded-xl text-[15px] transition-all outline-none bg-[#18181b] text-zinc-100 placeholder:text-zinc-500 border ${
-                errors.fullName
-                  ? 'border-red-500/80 focus:ring-1 focus:ring-red-500'
-                  : 'border-transparent focus:border-zinc-700 focus:bg-[#141416]'
-              }`}
-              {...register('fullName', {
-                required: 'Full name is required',
-                minLength: {
-                  value: 3,
-                  message: 'Full name must be between 3 and 50 characters',
-                },
-                maxLength: {
-                  value: 50,
-                  message: 'Full name must be between 3 and 50 characters',
-                },
-              })}
-            />
-            {errors.fullName && (
-              <p className="mt-1.5 ml-2 text-[12px] font-medium text-red-400">
-                {errors.fullName.message}
-              </p>
-            )}
-          </div>
-
-          {/* Email */}
-          <div>
-            <input
-              type="email"
-              placeholder="name@work.com"
-              aria-label="Work email"
-              aria-invalid={!!errors.email}
-              className={`w-full h-[52px] px-4 rounded-xl text-[15px] transition-all outline-none bg-[#18181b] text-zinc-100 placeholder:text-zinc-500 border ${
-                errors.email
-                  ? 'border-red-500/80 focus:ring-1 focus:ring-red-500'
-                  : 'border-transparent focus:border-zinc-700 focus:bg-[#141416]'
-              }`}
-              {...register('email', {
-                required: 'Email is required',
-                pattern: {
-                  value: /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i,
-                  message: 'Please enter a valid email',
-                },
-              })}
-            />
-            {errors.email && (
-              <p className="mt-1.5 ml-2 text-[12px] font-medium text-red-400">
-                {errors.email.message}
-              </p>
-            )}
-          </div>
-
-          {/* Password with Show/Hide Toggle (min 8 chars) */}
-          <div>
-            <div className="relative">
-              <input
-                type={showPassword ? 'text' : 'password'}
-                placeholder="Password (minimum 8 characters)"
-                aria-label="Password"
-                aria-invalid={!!errors.password}
-                className={`w-full h-[52px] pl-4 pr-12 rounded-xl text-[15px] transition-all outline-none bg-[#18181b] text-zinc-100 placeholder:text-zinc-500 border ${
-                  errors.password
-                    ? 'border-red-500/80 focus:ring-1 focus:ring-red-500'
-                    : 'border-transparent focus:border-zinc-700 focus:bg-[#141416]'
-                }`}
-                {...register('password', {
-                  required: 'Password is required',
-                  minLength: {
-                    value: 8,
-                    message: 'Password must be at least 8 characters',
-                  },
-                })}
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword((prev) => !prev)}
-                className="absolute right-4 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-200 transition-colors focus:outline-none"
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
-              >
-                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </button>
             </div>
-            {errors.password && (
-              <p className="mt-1.5 ml-2 text-[12px] font-medium text-red-400">
-                {errors.password.message}
-              </p>
-            )}
-          </div>
 
-          {/* Legal microcopy */}
-          <p className="pt-2 pb-1 text-[12px] leading-relaxed text-zinc-500 text-left">
-            By clicking &ldquo;Create account&rdquo;, you agree to our{' '}
-            <Link to="/terms" className="text-zinc-400 hover:underline">
-              Terms of Service
-            </Link>{' '}
-            and{' '}
-            <Link to="/privacy" className="text-zinc-400 hover:underline">
-              Privacy Policy
-            </Link>.
-          </p>
+            {/* Error Banner */}
+            <AnimatePresence>
+              {serverError && (
+                <motion.div
+                  initial={{ opacity: 0, y: -6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  className="w-full mb-5 rounded-2xl bg-red-950/40 border border-red-900/50 px-4 py-3 text-center"
+                >
+                  <p className="text-[14px] font-medium text-red-400">{serverError}</p>
+                </motion.div>
+              )}
+            </AnimatePresence>
 
-          {/* Primary Action Button */}
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="w-full h-[50px] rounded-full bg-white text-zinc-950 text-[15px] font-semibold transition-all hover:bg-zinc-200 active:scale-[0.99] disabled:opacity-50 disabled:pointer-events-none flex items-center justify-center cursor-pointer shadow-sm"
-          >
-            {isSubmitting ? (
-              <Loader2 className="h-5 w-5 animate-spin text-zinc-950" />
-            ) : (
-              'Create account'
-            )}
-          </button>
-        </form>
+            <form onSubmit={handleSubmit(onRegisterSubmit)} className="w-full space-y-3.5" noValidate>
+              {/* Full Name */}
+              <div>
+                <input
+                  type="text"
+                  placeholder="Full name"
+                  className={`w-full h-[52px] px-4 rounded-xl text-[15px] outline-none bg-[#18181b] text-zinc-100 placeholder:text-zinc-500 border ${
+                    errors.fullName ? 'border-red-500/80 focus:ring-1 focus:ring-red-500' : 'border-transparent focus:border-zinc-700'
+                  }`}
+                  {...register('fullName', {
+                    required: 'Full name is required',
+                    minLength: { value: 3, message: 'Minimum 3 characters required' },
+                  })}
+                />
+                {errors.fullName && <p className="mt-1.5 ml-2 text-[12px] font-medium text-red-400">{errors.fullName.message}</p>}
+              </div>
 
-        {/* Divider */}
-        <div className="relative w-full my-6 flex items-center justify-center">
-          <div className="absolute inset-0 flex items-center">
-            <div className="w-full border-t border-zinc-800" />
-          </div>
-          <span className="relative bg-[#0c0c0e] px-4 text-[11px] uppercase tracking-wider text-zinc-500 font-medium">
-            or
-          </span>
-        </div>
+              {/* Email */}
+              <div>
+                <input
+                  type="email"
+                  placeholder="name@work.com"
+                  className={`w-full h-[52px] px-4 rounded-xl text-[15px] outline-none bg-[#18181b] text-zinc-100 placeholder:text-zinc-500 border ${
+                    errors.email ? 'border-red-500/80 focus:ring-1 focus:ring-red-500' : 'border-transparent focus:border-zinc-700'
+                  }`}
+                  {...register('email', {
+                    required: 'Email is required',
+                    pattern: { value: /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i, message: 'Enter a valid email' },
+                  })}
+                />
+                {errors.email && <p className="mt-1.5 ml-2 text-[12px] font-medium text-red-400">{errors.email.message}</p>}
+              </div>
 
-        {/* Social SSO Buttons */}
-        <div className="w-full space-y-2.5">
-          <button
-            type="button"
-            className="w-full h-[50px] rounded-full border border-zinc-800 hover:border-zinc-700 bg-transparent text-zinc-200 text-[14px] font-medium transition-all flex items-center justify-center space-x-3 cursor-pointer hover:bg-zinc-900/40 active:scale-[0.99]"
-          >
-            <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24">
-              <path
-                fill="#4285F4"
-                d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.66-5.17 3.66-9.17Z"
-              />
-              <path
-                fill="#34A853"
-                d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.34 24 12 24Z"
-              />
-              <path
-                fill="#FBBC05"
-                d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.25C.45 8.18 0 9.99 0 12s.45 3.82 1.25 5.42l4.03-3.15Z"
-              />
-              <path
-                fill="#EA4335"
-                d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.34 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98Z"
-              />
-            </svg>
-            <span>Continue with Google</span>
-          </button>
+              {/* Password */}
+              <div>
+                <div className="relative">
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    placeholder="Password (minimum 8 characters)"
+                    className={`w-full h-[52px] pl-4 pr-12 rounded-xl text-[15px] outline-none bg-[#18181b] text-zinc-100 placeholder:text-zinc-500 border ${
+                      errors.password ? 'border-red-500/80 focus:ring-1 focus:ring-red-500' : 'border-transparent focus:border-zinc-700'
+                    }`}
+                    {...register('password', {
+                      required: 'Password is required',
+                      minLength: { value: 8, message: 'Password must be at least 8 characters' },
+                    })}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-4 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-200 cursor-pointer"
+                  >
+                    {showPassword ? <EyeSlash  size={18} /> : <Eye size={18} />}
+                  </button>
+                </div>
+                {errors.password && <p className="mt-1.5 ml-2 text-[12px] font-medium text-red-400">{errors.password.message}</p>}
+              </div>
 
-          <button
-            type="button"
-            className="w-full h-[50px] rounded-full border border-zinc-800 hover:border-zinc-700 bg-transparent text-zinc-200 text-[14px] font-medium transition-all flex items-center justify-center space-x-3 cursor-pointer hover:bg-zinc-900/40 active:scale-[0.99]"
-          >
-            <svg className="h-[18px] w-[18px] fill-current" viewBox="0 0 24 24">
-              <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.37c.62-.75 1.04-1.8 0.92-2.85-.9.04-1.99.6-2.63 1.35-.57.65-1.06 1.72-.93 2.74 1.01.08 2.03-.5 2.64-1.24z" />
-            </svg>
-            <span>Continue with Apple</span>
-          </button>
-        </div>
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="w-full h-[50px] rounded-full bg-white text-zinc-950 text-[15px] font-semibold transition-all hover:bg-zinc-200 active:scale-[0.99] flex items-center justify-center cursor-pointer shadow-sm disabled:opacity-50"
+              >
+                {isSubmitting ? <CircleNotch size={20} weight="bold" className="animate-spin text-zinc-950" /> : 'Continue with Email'}
+              </button>
+            </form>
+
+            <div className="relative w-full my-6 flex items-center justify-center">
+              <div className="w-full border-t border-zinc-800" />
+              <span className="relative bg-[#0c0c0e] px-4 text-[11px] uppercase tracking-wider text-zinc-500 font-medium">or</span>
+            </div>
+
+            <div className="w-full flex justify-center">
+              <GoogleAuthButton />
+            </div>
+          </motion.div>
+        )}
+
+        {/* =============================================================== */}
+        {/* STAGE 2: 6-DIGIT OTP VERIFICATION SCREEN                        */}
+        {/* =============================================================== */}
+        {stage === 'otp' && (
+          <motion.div initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} className="w-full text-center">
+            
+            {/* Back Button */}
+            <button
+              onClick={() => { setStage('form'); setServerError(''); }}
+              className="inline-flex items-center space-x-1.5 text-[13px] text-zinc-400 hover:text-white mb-6 cursor-pointer"
+            >
+              <ArrowLeft size={14} weight="bold" />
+              <span>Back to edit details</span>
+            </button>
+
+            <div className="h-12 w-12 rounded-2xl bg-blue-950/50 border border-blue-900/60 flex items-center justify-center text-blue-400 mx-auto mb-4 shadow-inner">
+              <EnvelopeSimple size={24} weight="duotone" />
+            </div>
+
+            <h1 className="text-[28px] font-bold tracking-tight text-white">Check your email</h1>
+            <p className="mt-1.5 text-[14px] text-zinc-400 leading-relaxed">
+              We sent a 6-digit verification code to <br />
+              <span className="text-white font-medium font-mono">{registeredEmail}</span>
+            </p>
+
+            {/* Error Banner */}
+            <AnimatePresence>
+              {serverError && (
+                <motion.div
+                  initial={{ opacity: 0, y: -4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  className="w-full my-4 rounded-xl bg-red-950/40 border border-red-900/50 px-4 py-2.5 text-center"
+                >
+                  <p className="text-[13px] font-medium text-red-400">{serverError}</p>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {/* 6 OTP Input Boxes */}
+            <div className="flex items-center justify-center gap-2.5 my-8">
+              {otpValues.map((digit, idx) => (
+                <input
+                  key={idx}
+                  ref={(el) => (inputRefs.current[idx] = el)}
+                  type="text"
+                  maxLength={1}
+                  value={digit}
+                  onChange={(e) => handleOtpChange(idx, e.target.value)}
+                  onKeyDown={(e) => handleKeyDown(idx, e)}
+                  autoFocus={idx === 0}
+                  className="w-12 h-14 rounded-xl bg-[#18181b] border border-zinc-700/80 focus:border-white focus:ring-2 focus:ring-white/20 text-center text-[22px] font-bold text-white outline-none transition-all shadow-inner font-mono"
+                />
+              ))}
+            </div>
+
+            {/* Manual Verify Button */}
+            <button
+              type="button"
+              onClick={() => submitOtpVerification()}
+              disabled={isVerifying || otpValues.join('').length !== 6}
+              className="w-full h-[50px] rounded-full bg-white text-zinc-950 text-[15px] font-semibold transition-all hover:bg-zinc-200 active:scale-[0.99] flex items-center justify-center cursor-pointer shadow-sm disabled:opacity-50"
+            >
+              {isVerifying ? <CircleNotch size={20} weight="bold" className="animate-spin text-zinc-950" /> : 'Verify & Continue'}
+            </button>
+
+            {/* Resend Code Option */}
+            <p className="mt-6 text-[13px] text-zinc-500">
+              Didn&apos;t receive code?{' '}
+              {resendCooldown > 0 ? (
+                <span className="font-mono text-zinc-400">Resend in {resendCooldown}s</span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleResend}
+                  className="font-medium text-blue-400 hover:underline cursor-pointer"
+                >
+                  Resend Code
+                </button>
+              )}
+            </p>
+
+          </motion.div>
+        )}
 
       </div>
     </div>

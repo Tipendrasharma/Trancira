@@ -1,3 +1,20 @@
-node_modules
 
+# Environment
 .env
+.env.*
+
+# Node
+node_modules/
+
+# VS Code
+.vscode/
+
+# Uploads / Downloads
+downloads/
+
+# Logs
+*.log
+
+# OS
+.DS_Store
+Thumbs.db

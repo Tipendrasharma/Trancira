@@ -17,15 +17,16 @@ const generateTranscript = async ({
   try {
 
 
-    const transcription = await groq.audio.transcriptions.create({
-      file: fs.createReadStream(audioPath),
-      model: process.env.GROQ_TRANSCRIPT_MODEL,
-      language,
-      prompt,
-      response_format: "verbose_json",
-      temperature: 0,
-      timestamp_granularities: ["segment"],
-    });
+   // Backend: jahan groq.audio.transcriptions.create hai:
+const transcription = await groq.audio.transcriptions.create({
+  file: fs.createReadStream(audioPath),
+  model: process.env.GROQ_TRANSCRIPT_MODEL || "whisper-large-v3-turbo",
+  // Prompt forces Whisper to retain original spoken language/script without translating
+  prompt: "Transcribe the audio verbatim in its original spoken language and script. Do not translate.",
+  temperature: 0, // Deterministic accuracy
+  response_format: "verbose_json",
+  timestamp_granularities: ["segment"],
+});
 
     return {
       text: transcription.text,
@@ -37,7 +38,7 @@ const generateTranscript = async ({
       metadata: {
         requestId: transcription?.x_groq?.id || null,
       },
-    };
+    };transcriptions
   } catch (error) {
     console.error("Groq Provider Error:", error);
 

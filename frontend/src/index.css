@@ -1,3 +1,120 @@
+/* File: frontend/src/index.css */
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer base {
+  /* ========================================================================= */
+  /* LIGHT: warm cream paper                                                   */
+  /* All colours are space-separated RGB so Tailwind opacity (bg-ink/10) works */
+  /* ========================================================================= */
+  :root {
+    /* Surfaces */
+    --bg-canvas: 247 246 242;   /* #f7f6f2 cream paper */
+    --bg-surface: 255 254 251;  /* #fffefb warm ivory */
+    --bg-elevated: 239 236 229; /* #efece5 warm stone inset */
+    --bg-popover: 255 254 251;  /* menus, modals */
+
+    /* Text */
+    --text-primary: 28 25 23;   /* #1c1917 warm ink */
+    --text-soft: 68 64 60;      /* #44403c body */
+    --text-secondary: 107 101 94; /* #6b655e */
+    --text-subtle: 112 106 98;  /* #706a62 meta */
+    --text-faint: 138 132 123;  /* #8a847b placeholders */
+
+    /* Lines (only where a real divider is needed) */
+    --border-subtle: 227 225 218;
+
+    /* Primary button */
+    --btn-primary-bg: 28 25 23;
+    --btn-primary-text: 255 254 251;
+
+    /* Accent + status */
+    --accent: 79 70 229;        /* indigo-600 */
+    --danger: 220 38 38;
+    --danger-solid: 220 38 38;
+    --success: 5 150 105;
+    --warning: 180 83 9;
+
+    /* Depth (shadow rings replace borders) */
+    --shadow-pop: 0 20px 50px -12px rgba(60, 40, 10, 0.22), 0 0 0 1px rgba(60, 40, 10, 0.08);
+    --shadow-modal: 0 40px 100px -20px rgba(60, 40, 10, 0.35), 0 0 0 1px rgba(60, 40, 10, 0.06);
+    --shadow-card: 0 1px 2px rgba(60, 40, 10, 0.06), 0 8px 24px -12px rgba(60, 40, 10, 0.12);
+
+    --glow-alpha: 0.1;
+  }
+
+  /* ========================================================================= */
+  /* DARK: obsidian (default)                                                  */
+  /* ========================================================================= */
+  .dark {
+    --bg-canvas: 8 8 10;        /* #08080a */
+    --bg-surface: 15 15 19;     /* #0f0f13 */
+    --bg-elevated: 21 21 28;    /* #15151c */
+    --bg-popover: 26 26 32;     /* #1a1a20 */
+
+    --text-primary: 255 255 255;
+    --text-soft: 212 212 216;   /* zinc-300 */
+    --text-secondary: 161 161 170; /* zinc-400 */
+    --text-subtle: 113 113 122; /* zinc-500 */
+    --text-faint: 82 82 91;     /* zinc-600 */
+
+    --border-subtle: 39 39 42;
+
+    --btn-primary-bg: 255 255 255;
+    --btn-primary-text: 9 9 11;
+
+    --accent: 165 180 252;      /* indigo-300 */
+    --danger: 248 113 113;
+    --danger-solid: 239 68 68;
+    --success: 52 211 153;
+    --warning: 251 191 36;
+
+    --shadow-pop: 0 20px 50px -12px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(255, 255, 255, 0.06);
+    --shadow-modal: 0 40px 100px -20px rgba(0, 0, 0, 0.95), 0 0 0 1px rgba(255, 255, 255, 0.05);
+    --shadow-card: 0 0 0 1px rgba(255, 255, 255, 0.05);
+
+    --glow-alpha: 0.16;
+  }
+
+  html {
+    background-color: rgb(var(--bg-canvas));
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+
+  body {
+    background-color: rgb(var(--bg-canvas));
+    color: rgb(var(--text-primary));
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  ::selection {
+    background: rgb(var(--btn-primary-bg));
+    color: rgb(var(--btn-primary-text));
+  }
+
+  /* Thin, theme-aware scrollbars everywhere */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(var(--text-primary) / 0.18) transparent;
+  }
+}
+
+@layer components {
+  /* One soft light source at the top of a page */
+  .page-glow {
+    background: radial-gradient(
+      60% 100% at 50% 0%,
+      rgb(99 102 241 / var(--glow-alpha)) 0%,
+      rgb(99 102 241 / calc(var(--glow-alpha) * 0.25)) 45%,
+      transparent 75%
+    );
+  }
+}

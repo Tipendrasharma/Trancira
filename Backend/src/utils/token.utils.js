@@ -1,32 +1,34 @@
+// File: backend/utils/token.utils.js
+
 import jwt from "jsonwebtoken";
 
-function generateAccessToken(user) {
-  const accessToken = jwt.sign(
+// Access Token: 15 minutes lifetime
+export const generateAccessToken = (user) => {
+  return jwt.sign(
     {
-    
-      id: user._id,
-      role:user.role
+      id: user._id || user.id,
+      email: user.email,
+      provider: user.provider || "LOCAL",
     },
-    process.env.ACCESS_TOKEN_SECRET,
-    { expiresIn: "15m" }
-  )
-  return accessToken;
+    process.env.ACCESS_TOKEN_SECRET || "access_secret_key_12345",
+    { expiresIn: process.env.ACCESS_TOKEN_EXPIRY || "15m" }
+  );
+};
 
-}
-
-function generateRefreshToken(user) {
-  const refreshToken = jwt.sign(
+// Refresh Token: 7 days lifetime
+export const generateRefreshToken = (user) => {
+  return jwt.sign(
     {
-      id: user._id,
-      role:user.role
+      id: user._id || user.id,
     },
-    process.env.REFRESH_TOKEN_SECRET,
-    { expiresIn: "7d" }
-  )
-  return refreshToken;  
+    process.env.REFRESH_TOKEN_SECRET || "refresh_secret_key_12345",
+    { expiresIn: process.env.REFRESH_TOKEN_EXPIRY || "7d" }
+  );
+};
 
-
-}
-
-
-export { generateAccessToken, generateRefreshToken };
+// Unified Token Generator (Reused across Login, Register & Google Auth)
+export const generateAuthTokens = (user) => {
+  const accessToken = generateAccessToken(user);
+  const refreshToken = generateRefreshToken(user);
+  return { accessToken, refreshToken };
+};

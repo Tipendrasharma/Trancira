@@ -1,7 +1,7 @@
 import apiClient from '../apiClient';
 
 export const transcriptService = {
-  // POST /api/transcript - Multer field: "media" (or JSON/FormData for YouTube URL)
+  // POST /api/transcript
   generateTranscript: async (payload, onUploadProgress) => {
     let data;
     let headers = {};
@@ -20,13 +20,13 @@ export const transcriptService = {
     return response.data;
   },
 
-  // GET /api/transcript - Transcript History list
-  getTranscriptHistory: async (params = {}) => {
-    const response = await apiClient.get('/transcript', { params });
+  // GET /api/transcript
+  getTranscriptHistory: async () => {
+    const response = await apiClient.get('/transcript');
     return response.data;
   },
 
-  // GET /api/transcript/search - Search transcripts
+  // GET /api/transcript/search?q=... (Exact backend query: req.query.q)
   searchTranscript: async (query) => {
     const response = await apiClient.get('/transcript/search', {
       params: { q: query },
@@ -34,23 +34,39 @@ export const transcriptService = {
     return response.data;
   },
 
-  // GET /api/transcript/:id - Single Transcript Details
+  // GET /api/transcript/:id
   getTranscriptById: async (id) => {
     const response = await apiClient.get(`/transcript/${id}`);
     return response.data;
   },
 
-  // DELETE /api/transcript/:id - Delete Transcript
+  // DELETE /api/transcript/:id
   deleteTranscript: async (id) => {
     const response = await apiClient.delete(`/transcript/${id}`);
     return response.data;
   },
+   getPublicTranscriptById: async (id) => {
+    const response = await apiClient.get(`/transcript/public/${id}`);
+    return response.data;
+  },
 
-  // GET /api/transcript/:id/download/:format (txt, srt, vtt)
-  downloadTranscript: async (id, format) => {
+  // GET /api/transcript/:id/download/:format
+  downloadTranscript: async (id, format, fileName = 'transcript') => {
     const response = await apiClient.get(`/transcript/${id}/download/${format}`, {
       responseType: 'blob',
     });
-    return response.data;
+
+    
+
+    // Create browser download link
+    const blob = new Blob([response.data]);
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `${fileName}.${format}`);
+    document.body.appendChild(link);
+    link.click();
+    link.parentNode.removeChild(link);
+    window.URL.revokeObjectURL(url);
   },
 };
