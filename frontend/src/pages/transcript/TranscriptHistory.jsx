@@ -19,6 +19,7 @@ import {
 
 import { transcriptService } from '../../services/transcript/transcript.service';
 import DeleteModal from '../../components/transcript/DeleteModal';
+import { notifyTranscriptsChanged } from '../../utils/liveEvents';
 
 const SOURCE_FILTERS = [
   { id: 'all', label: 'All' },
@@ -206,6 +207,7 @@ export default function TranscriptHistory() {
       await transcriptService.deleteTranscript(selectedDelete._id);
       setTranscripts((prev) => prev.filter((item) => item._id !== selectedDelete._id));
       toast.success('Transcript removed');
+      notifyTranscriptsChanged();
       setSelectedDelete(null);
     } catch {
       toast.error('Delete failed');

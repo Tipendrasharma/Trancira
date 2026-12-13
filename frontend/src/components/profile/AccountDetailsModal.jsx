@@ -177,29 +177,50 @@ export default function AccountDetailsModal({ isOpen, onClose }) {
             </dl>
 
             {/* Plan */}
-            <section className="mt-8 rounded-2xl bg-ink/[0.045] p-5" aria-label="Current plan">
+           <section className="mt-6 rounded-2xl bg-ink/[0.045] p-5 text-left select-none" aria-label="Current plan">
+              
+              {/* Plan Header */}
               <div className="flex items-center justify-between gap-3">
-                <p className="text-[15px] font-semibold text-ink">{planLabel} plan</p>
-                {isFree && (
-                  <span className="rounded-full bg-ink/[0.08] px-2.5 py-0.5 text-[11px] font-medium text-ink-muted">
-                    Free
-                  </span>
-                )}
+                <span className="text-[12px] font-mono uppercase tracking-wider text-ink-muted">
+                  Active Subscription
+                </span>
+                <span className="rounded-full bg-ink/[0.08] px-2.5 py-0.5 text-[11px] font-mono font-semibold uppercase text-ink">
+                  {user?.subscription?.plan?.replace('_', ' ') || 'FREE TIER'}
+                </span>
               </div>
-              <p className="mt-1.5 text-[13px] leading-relaxed text-ink-muted">
-                {isFree
-                  ? 'Up to 30 minutes of audio or video per month, with SRT, VTT and TXT exports.'
-                  : 'Full access to your plan features.'}
-              </p>
 
-              {isFree && (
+              {/* Realtime Live Minutes Remaining */}
+              <div className="my-3.5">
+                <p className="text-[24px] font-semibold tracking-tight text-ink font-mono tabular-nums leading-none">
+                  {user?.credits?.remainingMinutes ?? 0}{' '}
+                  <span className="text-[13px] font-normal text-ink-muted font-sans">
+                    minutes remaining
+                  </span>
+                </p>
+                <p className="text-[12px] text-ink-subtle font-mono mt-1.5">
+                  Total Quota: {user?.credits?.totalMinutes || 30}m · Used: {user?.credits?.usedMinutes || 0}m
+                </p>
+              </div>
+
+              {/* Action Button: Free user sees 'Upgrade', Pro user sees 'Manage / Switch' */}
+              {user?.subscription?.plan === 'free' || !user?.subscription?.plan ? (
                 <Link
                   to="/dashboard/pricing"
                   onClick={onClose}
-                  className="group mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-cta text-[14px] font-medium text-cta-text transition-all duration-150 hover:bg-cta/85 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40 focus-visible:ring-offset-2 focus-visible:ring-offset-popover"
+                  className="group mt-3 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-cta text-[14px] font-medium text-cta-text transition-all duration-150 hover:bg-cta/85 active:scale-[0.98]"
                 >
                   <Sparkle size={15} weight="fill" aria-hidden="true" />
-                  Upgrade plan
+                  <span>Upgrade to Pro Plan</span>
+                  <ArrowRight size={14} weight="bold" />
+                </Link>
+              ) : (
+                <Link
+                  to="/dashboard/pricing"
+                  onClick={onClose}
+                  className="group mt-3 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-ink/[0.07] text-[13px] font-medium text-ink transition-all duration-150 hover:bg-ink/[0.12] active:scale-[0.98]"
+                >
+                  <span>Manage / Switch Plan</span>
+                  <ArrowRight size={14} weight="bold" />
                 </Link>
               )}
             </section>

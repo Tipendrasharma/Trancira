@@ -1,3 +1,5 @@
+// File: src/components/pricing/BillingToggle.jsx
+
 import { motion, useReducedMotion } from 'framer-motion';
 
 const OPTIONS = [
@@ -5,7 +7,7 @@ const OPTIONS = [
   { id: 'annual', label: 'Annual', showSave: true },
 ];
 
-export default function BillingToggle({ billingCycle, onChange, savePercent = 20 }) {
+export default function BillingToggle({ billingCycle, onChange, savePercent = 10 }) {
   const reduceMotion = useReducedMotion();
 
   return (
@@ -23,7 +25,7 @@ export default function BillingToggle({ billingCycle, onChange, savePercent = 20
             type="button"
             aria-pressed={active}
             onClick={() => onChange(opt.id)}
-            className="group relative inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-[13px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/30"
+            className="group relative inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-[13px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/30 cursor-pointer"
           >
             {active && (
               <motion.span

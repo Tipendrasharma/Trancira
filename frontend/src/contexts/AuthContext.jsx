@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { authService } from '../services/auth/auth.service';
+import { dashboardService } from "../services/dashboard.service";
 
 const AuthContext = createContext(null);
 
@@ -52,6 +53,19 @@ export const AuthProvider = ({ children }) => {
       setUser(null);
     }
   };
+  const refreshUser = async () => {
+  try {
+    const dashboard = await dashboardService.getCredits();
+
+    setUser((prev) => ({
+      ...prev,
+      subscription: dashboard.subscription,
+      credits: dashboard.credits,
+    }));
+  } catch (err) {
+    console.error(err);
+  }
+};
 
   return (
     <AuthContext.Provider
@@ -62,6 +76,7 @@ export const AuthProvider = ({ children }) => {
         loginWithGoogle, // <-- Ab ye globally accessible ho gaya
         logout,
         checkAuth,
+        refreshUser,
         isAuthenticated: !!user,
       }}
     >

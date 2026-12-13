@@ -1,58 +1,49 @@
-// File: backend/server.js
-
 import "dotenv/config";
+import http from "node:http";
 import mongoose from "mongoose";
 import app from "./src/app.js";
 import connectDB from "./src/config/db.js";
+import { startRenewalJob } from "./src/jobs/renewal.job.js";
 
 const PORT = process.env.PORT || 5000;
 
-// Database connect karein
 await connectDB();
 
-// HTTP Server start karein
-const server = app.listen(PORT, () => {
-  console.log(`🚀 Audio Intel Production Server running on port ${PORT}`);
+startRenewalJob();
+
+const server = http.createServer(app);
+
+server.listen(PORT, () => {
+    console.log(`Server running on port ${PORT}`);
 });
 
-// =========================================================================
-// GRACEFUL SHUTDOWN (Zero-Drop Deployments & Clean Disconnect)
-// =========================================================================
-const handleGracefulShutdown = (signal) => {
-  console.log(`\n🛑 Received ${signal}. Starting graceful shutdown...`);
+const shutdown = async (signal) => {
+    console.log(`${signal} received`);
 
-  // Nayi requests accept karna band karein, active requests ko finish hone dein
-  server.close(async () => {
-    console.log("🔒 Closed all incoming HTTP connections.");
+    server.close(async () => {
+        console.log("HTTP Server Closed");
 
-    try {
-      // MongoDB pool cleanly close karein
-      await mongoose.connection.close(false);
-      console.log("📦 MongoDB connection closed cleanly.");
-      process.exit(0);
-    } catch (err) {
-      console.error("❌ Error closing MongoDB connection:", err);
-      process.exit(1);
-    }
-  });
+        await mongoose.connection.close();
 
-  // Agar 10s tak koi process hang ho jaye, to force exit karein
-  setTimeout(() => {
-    console.error("⚠️ Forcefully terminating server after 10s timeout.");
-    process.exit(1);
-  }, 10000);
+        console.log("MongoDB Closed");
+
+        process.exit(0);
+    });
+
+    setTimeout(() => {
+        console.error("Force Shutdown");
+        process.exit(1);
+    }, 10000);
 };
 
-// OS Signals Listeners (Deployments & Manual Stop)
-process.on("SIGTERM", () => handleGracefulShutdown("SIGTERM"));
-process.on("SIGINT", () => handleGracefulShutdown("SIGINT"));
+process.on("SIGINT", () => shutdown("SIGINT"));
+process.on("SIGTERM", () => shutdown("SIGTERM"));
 
-// Unexpected Process Crash Guards
-process.on("unhandledRejection", (reason, promise) => {
-  console.error("💥 Unhandled Rejection at:", promise, "reason:", reason);
+process.on("unhandledRejection", (err) => {
+    console.error(err);
 });
 
 process.on("uncaughtException", (err) => {
-  console.error("💥 Uncaught Exception:", err);
-  process.exit(1);
+    console.error(err);
+    process.exit(1);
 });

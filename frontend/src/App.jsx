@@ -23,6 +23,7 @@ import GenerateTranscript from './pages/transcript/GenerateTranscript';
 import TranscriptHistory from './pages/transcript/TranscriptHistory';
 import TranscriptDetails from './pages/transcript/TranscriptDetails';
 import DashboardPricing from './pages/dashboard/DashboardPricing';
+import DashboardOverview from './pages/dashboard/DashboardOverview';
 import SettingsPage from './pages/settings/SettingsPage';
 
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
@@ -62,6 +63,7 @@ export default function App() {
             <Route element={<ProtectedRoute />}>
               <Route path="/dashboard" element={<DashboardLayout />}>
                 <Route index element={<GenerateTranscript />} />
+                <Route path="overview" element={<DashboardOverview />} />
                 <Route path="history" element={<TranscriptHistory />} />
                 <Route path="transcript/:id" element={<TranscriptDetails />} />
                 <Route path="pricing" element={<DashboardPricing />} />

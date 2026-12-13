@@ -6,18 +6,15 @@ const providers = {
     groq: groqProvider,
 };
 
-export function getTranscriptProvider() {
 
-    const providerName =
-        process.env.TRANSCRIPT_PROVIDER || "local";
+export function getTranscriptProvider(providerName = "local") {
+console.log("providerName =>", providerName);
+const provider = providers[providerName];
 
-    const provider = providers[providerName];
+if (!provider) {
+    throw new Error("Unsupported provider");
+}
 
-    if (!provider) {
-        throw new Error(
-            `Unsupported transcript provider: ${providerName}`
-        );
-    }
+return provider;
 
-    return provider;
 }

@@ -4,39 +4,29 @@ import path from "path";
 async function extractAudioFromVideo(videoPath) {
   return new Promise((resolve, reject) => {
     const outputPath = path.join(
-      path.dirname(videoPath),
+  path.dirname(videoPath),
+  `${path.parse(videoPath).name}.wav`
+);
 
-      `${path.parse(videoPath).name}.wav`,
-    );
+const ffmpeg = spawn(process.env.FFMPEG_PATH, [
+  "-i",
+  videoPath,
 
-    const ffmpeg = spawn(
-      process.env.FFMPEG_PATH,
+  "-vn",
 
-      [
-        "-i",
+  "-ar",
+  "16000",
 
-        videoPath,
+  "-ac",
+  "1",
 
-        "-vn",
+  "-c:a",
+  "pcm_s16le",
 
-        "-acodec",
+  outputPath,
 
-        "pcm_s16le",
-
-        "-ar",
-
-        "16000",
-
-        "-ac",
-
-        "1",
-
-        outputPath,
-
-        "-y",
-      ],
-    );
-
+  "-y",
+]);
     let error = "";
 
     ffmpeg.stderr.on("data", (data) => {

@@ -1,0 +1,27 @@
+{/* Trancira Pure Black & White Logo */}
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  viewBox="0 0 96 96"
+  width="28"
+  height="28"
+  fill="none"
+  className="h-7 w-7 shrink-0 text-black dark:text-white transition-colors duration-150"
+>
+  {/* Bar of the T */}
+  <rect x="0" y="0" width="96" height="16" rx="8" fill="currentColor" />
+  {/* Central Neural Pillar */}
+  <rect x="40" y="0" width="16" height="96" rx="8" fill="currentColor" />
+  {/* Left Resonant Wave */}
+  <rect x="0" y="24" width="16" height="48" rx="8" fill="currentColor" />
+  {/* Right Resonant Wave */}
+  <rect x="80" y="24" width="16" height="48" rx="8" fill="currentColor" />
+  {/* Left Speech Node */}
+  <circle cx="8" cy="88" r="4" fill="currentColor" />
+  {/* Right Speech Node */}
+  <circle cx="88" cy="88" r="4" fill="currentColor" />
+</svg>
+
+{/* Trancira Brand Name */}
+<span className="text-[17px] font-bold tracking-tight text-black dark:text-white">
+  Trancira
+</span>

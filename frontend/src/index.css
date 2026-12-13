@@ -71,8 +71,8 @@
     --success: 52 211 153;
     --warning: 251 191 36;
 
-    --shadow-pop: 0 20px 50px -12px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(255, 255, 255, 0.06);
-    --shadow-modal: 0 40px 100px -20px rgba(0, 0, 0, 0.95), 0 0 0 1px rgba(255, 255, 255, 0.05);
+    --shadow-pop: 0 20px 50px -12px rgb(0, 0, 0), 0 0 0 1px rgba(255, 255, 255, 0.06);
+    --shadow-modal: 0 40px 100px -20px rgb(0, 0, 0), 0 0 0 1px rgba(255, 255, 255, 0.05);
     --shadow-card: 0 0 0 1px rgba(255, 255, 255, 0.05);
 
     --glow-alpha: 0.16;

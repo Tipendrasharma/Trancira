@@ -6,6 +6,8 @@ import {
   downloadTranscriptService,
   searchTranscriptService
 } from "../services/transcript.service.js";
+import Transcript from "../models/transcript.model.js";
+
 
 async function generateTranscript(req, res, next) {
   console.log("✅ Controller Hit");

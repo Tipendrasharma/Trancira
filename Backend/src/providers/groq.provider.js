@@ -5,29 +5,44 @@ const groq = new Groq({
   apiKey: process.env.GROQ_API_KEY,
 });
 
+
+
 const generateTranscript = async ({
   audioPath,
-  language,
-  prompt,
+  prompt
 }) => {
   if (!audioPath) {
     throw new Error("Audio path is required.");
   }
+  console.log({
+    provider: "groq",
+    model:
+        process.env.GROQ_TRANSCRIPT_MODEL,
+    prompt
+});
 
   try {
 
 
    // Backend: jahan groq.audio.transcriptions.create hai:
-const transcription = await groq.audio.transcriptions.create({
-  file: fs.createReadStream(audioPath),
-  model: process.env.GROQ_TRANSCRIPT_MODEL || "whisper-large-v3-turbo",
-  // Prompt forces Whisper to retain original spoken language/script without translating
-  prompt: "Transcribe the audio verbatim in its original spoken language and script. Do not translate.",
-  temperature: 0, // Deterministic accuracy
-  response_format: "verbose_json",
-  timestamp_granularities: ["segment"],
-});
+const transcription =
+await groq.audio.transcriptions.create({
+    file: fs.createReadStream(audioPath),
 
+    model:
+        process.env.GROQ_TRANSCRIPT_MODEL ||
+        "whisper-large-v3",
+
+    response_format: "verbose_json",
+
+    temperature: 0,
+
+    timestamp_granularities: [
+        "segment",
+        "word"
+    ]
+});
+console.log(transcription.language);
     return {
       text: transcription.text,
       language: transcription.language,
@@ -38,7 +53,7 @@ const transcription = await groq.audio.transcriptions.create({
       metadata: {
         requestId: transcription?.x_groq?.id || null,
       },
-    };transcriptions
+    };
   } catch (error) {
     console.error("Groq Provider Error:", error);
 

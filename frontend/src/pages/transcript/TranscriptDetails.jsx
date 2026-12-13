@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import toast from 'react-hot-toast';
@@ -20,6 +20,9 @@ import {
 
 import { transcriptService } from '../../services/transcript/transcript.service';
 import DeleteModal from '../../components/transcript/DeleteModal';
+import MediaPlayer from '../../components/workspace/MediaPlayer';
+import { notifyTranscriptsChanged } from '../../utils/liveEvents';
+import { formatTimecode, getYouTubeId, findActiveIndex } from '../../utils/transcript';
 
 const EXPORT_FORMATS = [
   { id: 'srt', label: '.srt subtitles' },
@@ -28,17 +31,6 @@ const EXPORT_FORMATS = [
 ];
 
 const dateFormatter = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
-
-// Seconds -> MM:SS (or H:MM:SS for long recordings)
-const formatTimecode = (seconds = 0) => {
-  const total = Math.max(0, Math.floor(seconds));
-  const h = Math.floor(total / 3600);
-  const m = Math.floor((total % 3600) / 60);
-  const s = total % 60;
-  const mm = m.toString().padStart(2, '0');
-  const ss = s.toString().padStart(2, '0');
-  return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
-};
 
 const escapeRegExp = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -89,6 +81,36 @@ export default function TranscriptDetails() {
   const [isDeleting, setIsDeleting] = useState(false);
 
   const timersRef = useRef([]);
+
+  // ---- Video sync ----
+  const playerRef = useRef(null);
+  const [activeIndex, setActiveIndex] = useState(-1);
+  const [following, setFollowing] = useState(true);
+
+  // Only YouTube links can be replayed here. Uploaded files are not kept on the server after transcription.
+  const mediaSource = useMemo(() => {
+    if (data?.source !== 'video-url') return null;
+    const videoId = getYouTubeId(data.originalFileName);
+    return videoId ? { kind: 'youtube', videoId } : null;
+  }, [data]);
+
+  const handlePlayerTime = useCallback(
+    (seconds) => setActiveIndex(findActiveIndex(data?.segments, seconds)),
+    [data?.segments]
+  );
+  const handleSeek = useCallback((seconds) => {
+    setFollowing(true);
+    playerRef.current?.seekTo(seconds);
+  }, []);
+  const pauseFollow = useCallback(() => setFollowing(false), []);
+
+  // Keep the playing line in view, unless the reader scrolled away on purpose.
+  useEffect(() => {
+    if (!mediaSource || !following || activeIndex < 0) return;
+    document
+      .querySelector(`[data-seg="${activeIndex}"]`)
+      ?.scrollIntoView({ block: 'center', behavior: reduceMotion ? 'auto' : 'smooth' });
+  }, [activeIndex, following, mediaSource, reduceMotion]);
 
   // Clear pending "copied" timers on unmount.
   useEffect(() => {
@@ -222,6 +244,7 @@ export default function TranscriptDetails() {
     try {
       await transcriptService.deleteTranscript(id);
       toast.success('Transcript removed');
+      notifyTranscriptsChanged();
       navigate('/dashboard/history', { replace: true });
     } catch {
       toast.error('Delete failed');
@@ -278,6 +301,7 @@ export default function TranscriptDetails() {
   }
 
   const hasSegments = totalSegments > 0;
+  const showPlayer = !!mediaSource && viewMode === 'segments' && hasSegments;
 
   return (
     <div className="mx-auto w-full max-w-[1080px] px-6 py-12 font-sans text-ink antialiased selection:bg-cta selection:text-cta-text">
@@ -429,7 +453,13 @@ export default function TranscriptDetails() {
       </motion.div>
 
       {/* Transcript */}
-      <motion.main {...enter(0.15)} className="min-h-[320px]">
+      <motion.main
+        {...enter(0.15)}
+        onWheel={pauseFollow}
+        onTouchMove={pauseFollow}
+        className={`min-h-[320px] ${showPlayer ? 'grid grid-cols-1 items-start gap-x-12 gap-y-8 lg:grid-cols-12' : ''}`}
+      >
+        <div className={showPlayer ? 'lg:col-span-7' : ''}>
         {viewMode === 'segments' ? (
           !hasSegments ? (
             <p className="py-16 text-[14px] text-ink-subtle">
@@ -444,15 +474,38 @@ export default function TranscriptDetails() {
               )}
               <ul className="max-w-[900px]">
                 {filteredSegments.map(({ seg, index }) => (
-                  <li key={index}>
-                    <div className="group flex flex-col gap-1 rounded-xl px-3 py-3 transition-colors duration-150 hover:bg-ink/[0.035] focus-within:bg-ink/[0.035] sm:flex-row sm:items-start sm:gap-6">
-                      <span className="w-[88px] shrink-0 pt-[3px] text-[12px] tabular-nums text-ink-faint transition-colors group-hover:text-accent select-none">
-                        {formatTimecode(seg.start)}
-                      </span>
-
-                      <p className="flex-1 text-[15px] leading-[1.7] text-ink">
-                        {highlight(seg.text, filterQuery)}
-                      </p>
+                  <li key={index} data-seg={index}>
+                    <div className={`group flex flex-col gap-1 rounded-xl px-3 py-3 transition-colors duration-150 hover:bg-ink/[0.035] focus-within:bg-ink/[0.035] sm:flex-row sm:items-start sm:gap-6 ${index === activeIndex ? 'bg-ink/[0.06]' : ''}`}>
+                      {mediaSource ? (
+                        <button
+                          type="button"
+                          onClick={() => handleSeek(seg.start)}
+                          aria-current={index === activeIndex ? 'true' : undefined}
+                          className="flex flex-1 flex-col gap-1 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25 sm:flex-row sm:gap-6"
+                        >
+                          <span
+                            className={`w-[88px] shrink-0 pt-[3px] text-[12px] tabular-nums select-none ${
+                              index === activeIndex ? 'text-accent' : 'text-ink-faint group-hover:text-accent'
+                            }`}
+                          >
+                            {formatTimecode(seg.start)}
+                          </span>
+                          <span
+                            className={`flex-1 select-text text-[15px] leading-[1.7] ${
+                              index === activeIndex ? 'text-ink' : 'text-ink-soft'
+                            }`}
+                          >
+                            {highlight(seg.text, filterQuery)}
+                          </span>
+                        </button>
+                      ) : (
+                        <>
+                          <span className="w-[88px] shrink-0 pt-[3px] text-[12px] tabular-nums text-ink-faint select-none">
+                            {formatTimecode(seg.start)}
+                          </span>
+                          <p className="flex-1 text-[15px] leading-[1.7] text-ink">{highlight(seg.text, filterQuery)}</p>
+                        </>
+                      )}
 
                       <button
                         type="button"
@@ -481,6 +534,24 @@ export default function TranscriptDetails() {
               {data.transcript || 'No continuous transcript text available.'}
             </p>
           </article>
+        )}
+        </div>
+
+        {showPlayer && (
+          <div className="space-y-3 lg:sticky lg:top-8 lg:col-span-5">
+            <MediaPlayer ref={playerRef} source={mediaSource} onTime={handlePlayerTime} />
+            <p className="text-[13px] text-ink-subtle">Click any line to jump to that moment.</p>
+          </div>
+        )}
+
+        {showPlayer && !following && activeIndex >= 0 && (
+          <button
+            type="button"
+            onClick={() => setFollowing(true)}
+            className="fixed bottom-6 left-1/2 z-20 -translate-x-1/2 rounded-full bg-cta px-4 py-2 text-[13px] font-medium text-cta-text shadow-pop transition-all hover:bg-cta/85 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
+          >
+            Follow playback
+          </button>
         )}
       </motion.main>
 

@@ -10,6 +10,9 @@ import authRouter from "./routes/auth.routes.js";
 import transcriptRouter from "./routes/transcript.routes.js";
 import errorHandler from "./middleware/error.middleware.js";
 import { globalApiLimiter } from "./middleware/rateLimit.middleware.js";
+import paymentRouter from "./routes/payment.routes.js";
+import { rawBodySaver } from "./middleware/rawBody.middleware.js";
+import dashboardRouter from "./routes/dashboard.routes.js";
 
 const app = express();
 
@@ -26,7 +29,12 @@ app.use(
 );
 
 // Payload size defense: 1MB se bade fake JSON ko block karega
-app.use(express.json({ limit: "1mb" }));
+app.use(
+    express.json({
+        limit: "1mb",
+        verify: rawBodySaver,
+    })
+);
 app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 app.use(cookieParser());
 
@@ -43,6 +51,8 @@ app.get("/health", (req, res) => {
 // =========================================================================
 app.use("/api/auth", authRouter);
 app.use("/api/transcript", transcriptRouter);
+app.use("/api/payment", paymentRouter);
+app.use("/api/dashboard", dashboardRouter);
 
 // =========================================================================
 // 3. GLOBAL ERROR HANDLER (Hamesha aakhiri middleware hona chahiye)

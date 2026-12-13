@@ -8,15 +8,14 @@ export const transcriptService = {
 
     if (payload instanceof FormData) {
       data = payload;
-      headers['Content-Type'] = 'multipart/form-data';
+     
     } else {
       data = payload;
     }
 
-    const response = await apiClient.post('/transcript', data, {
-      headers,
-      onUploadProgress,
-    });
+const response = await apiClient.post('/transcript', data, {
+  onUploadProgress,
+});
     return response.data;
   },
 

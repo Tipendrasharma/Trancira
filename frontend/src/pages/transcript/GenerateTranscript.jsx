@@ -1,30 +1,32 @@
-import { useState, useRef, useEffect } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import toast from 'react-hot-toast';
+import { useState, useRef, useEffect } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import toast from "react-hot-toast";
 
-import { transcriptService } from '../../services/transcript/transcript.service';
-import WorkspaceHero from '../../components/workspace/WorkspaceHero';
-import MediaIngestionInput from '../../components/workspace/MediaIngestionInput';
-import MediaPreviewCard from '../../components/workspace/MediaPreviewCard';
-import AnimatedWaveform from '../../components/workspace/AnimatedWaveform';
-import ProcessingTimeline from '../../components/workspace/ProcessingTimeline';
-import TranscriptStream from '../../components/workspace/TranscriptStream';
-import SyncedVideoStudio from '../../components/transcript/SyncedVideoStudio';
-import { buildUrlMedia, buildFileMedia } from '../../utils/media';
-import { takePendingIngest } from '../../utils/pendingIngest';
+import { transcriptService } from "../../services/transcript/transcript.service";
+import WorkspaceHero from "../../components/workspace/WorkspaceHero";
+import MediaIngestionInput from "../../components/workspace/MediaIngestionInput";
+import MediaPreviewCard from "../../components/workspace/MediaPreviewCard";
+import AnimatedWaveform from "../../components/workspace/AnimatedWaveform";
+import ProcessingTimeline from "../../components/workspace/ProcessingTimeline";
+import TranscriptStream from "../../components/workspace/TranscriptStream";
+import SyncedVideoStudio from "../../components/transcript/SyncedVideoStudio";
+import { buildUrlMedia, buildFileMedia } from "../../utils/media";
+import { takePendingIngest } from "../../utils/pendingIngest";
+import { notifyTranscriptsChanged } from "../../utils/liveEvents";
 
 export default function GenerateTranscript() {
   const reduceMotion = useReducedMotion();
 
-  const [urlInput, setUrlInput] = useState('');
+  const [urlInput, setUrlInput] = useState("");
   const [selectedMedia, setSelectedMedia] = useState(null);
-  const [selectedLanguage, setSelectedLanguage] = useState('hi');
-  const [serverError, setServerError] = useState('');
+  const [selectedLanguage, setSelectedLanguage] = useState("auto");
+  const [serverError, setServerError] = useState("");
 
   // Workspace Stages: 'idle' | 'preview' | 'processing' | 'completed'
-  const [stage, setStage] = useState('idle');
+  const [stage, setStage] = useState("idle");
   const [timelineStep, setTimelineStep] = useState(0);
   const [progress, setProgress] = useState(0);
+  const [provider, setProvider] = useState("local");
 
   // Streaming Data
   const [fullResult, setFullResult] = useState(null);
@@ -42,51 +44,59 @@ export default function GenerateTranscript() {
   // Instant Media Selection (Link Submit)
   const handleUrlSubmit = (e) => {
     e?.preventDefault();
-    setServerError('');
+    setServerError("");
     const trimmed = urlInput.trim();
     if (!trimmed) return;
 
     setSelectedMedia(buildUrlMedia(trimmed));
-    setStage('preview');
+    setStage("preview");
   };
 
   // Instant Media Selection (Local File Drop)
   const handleFileSelect = (file) => {
-    setServerError('');
+    setServerError("");
     setSelectedMedia(buildFileMedia(file));
-    setStage('preview');
+    setStage("preview");
   };
 
   // Main Generation Pipeline
   const runGeneration = async (media, language) => {
+    console.log("runGeneration Started");
     if (!media) return;
 
-    setServerError('');
-    setStage('processing');
+
+    setServerError("");
+    setStage("processing");
     setProgress(5);
     setTimelineStep(0);
     setVisibleSegments([]);
 
     try {
       const formData = new FormData();
-      if (media.type === 'file') {
-        formData.append('media', media.fileInstance);
+      formData.append("provider", provider);
+      if (media.type === "file") {
+        formData.append("media", media.fileInstance);
       } else {
-        formData.append('videoUrl', media.url);
+        formData.append("videoUrl", media.url);
       }
 
-      if (language && language !== 'auto') {
-        formData.append('language', language);
+      if (language && language !== "auto") {
+        formData.append("language", language);
       }
 
       // Upload tracking (0% -> 30%)
-      const res = await transcriptService.generateTranscript(formData, (progressEvent) => {
-        if (progressEvent.total) {
-          const p = Math.round((progressEvent.loaded * 30) / progressEvent.total);
-          setProgress(Math.max(5, p));
-          if (p > 15) setTimelineStep(1);
-        }
-      });
+      const res = await transcriptService.generateTranscript(
+        formData,
+        (progressEvent) => {
+          if (progressEvent.total) {
+            const p = Math.round(
+              (progressEvent.loaded * 30) / progressEvent.total,
+            );
+            setProgress(Math.max(5, p));
+            if (p > 15) setTimelineStep(1);
+          }
+        },
+      );
 
       const data = res.transcript || res.data || res;
       setFullResult(data);
@@ -94,22 +104,33 @@ export default function GenerateTranscript() {
 
       startProgressiveStream(data);
     } catch (err) {
-      setServerError(err.response?.data?.message || 'Media processing failed. Check the file format or your connection.');
-      setStage('preview');
+      setServerError(
+        err.response?.data?.message ||
+          "Media processing failed. Check the file format or your connection.",
+      );
+      setStage("preview");
     }
   };
 
-  const handleGenerate = () => runGeneration(selectedMedia, selectedLanguage);
+  const handleGenerate = () => {
+    console.log("Button Clicked");
+
+    runGeneration(selectedMedia, selectedLanguage);
+  };
 
   // Visitor came from the landing page: start straight away, skipping the preview step.
   useEffect(() => {
     const pending = takePendingIngest();
     if (!pending) return;
 
-    const media = pending.file ? buildFileMedia(pending.file) : pending.url ? buildUrlMedia(pending.url) : null;
+    const media = pending.file
+      ? buildFileMedia(pending.file)
+      : pending.url
+        ? buildUrlMedia(pending.url)
+        : null;
     if (!media) return;
 
-    const language = pending.language || 'hi';
+    const language = pending.language || "auto";
     setSelectedLanguage(language);
     setSelectedMedia(media);
     runGeneration(media, language);
@@ -122,7 +143,9 @@ export default function GenerateTranscript() {
     if (streamTimerRef.current) clearInterval(streamTimerRef.current);
 
     const segments =
-      data.segments && data.segments.length > 0 ? data.segments : [{ start: 0, end: 10, text: data.transcript }];
+      data.segments && data.segments.length > 0
+        ? data.segments
+        : [{ start: 0, end: 10, text: data.transcript }];
 
     let currentIdx = 0;
     const total = segments.length;
@@ -140,8 +163,9 @@ export default function GenerateTranscript() {
         streamTimerRef.current = null;
         setTimelineStep(5);
         setProgress(100);
-        setStage('completed');
-        toast.success('Transcript complete');
+        setStage("completed");
+        toast.success("Transcript complete");
+        notifyTranscriptsChanged(); // the overview dashboard refreshes right away
       }
     }, 400);
   };
@@ -150,9 +174,9 @@ export default function GenerateTranscript() {
     if (streamTimerRef.current) clearInterval(streamTimerRef.current);
     streamTimerRef.current = null;
     setSelectedMedia(null);
-    setUrlInput('');
-    setServerError('');
-    setStage('idle');
+    setUrlInput("");
+    setServerError("");
+    setStage("idle");
     setTimelineStep(0);
     setProgress(0);
     setVisibleSegments([]);
@@ -162,14 +186,17 @@ export default function GenerateTranscript() {
   const handleDownload = async (format) => {
     if (!fullResult?._id) return;
     try {
-      toast.loading(`Preparing .${format}`, { id: 'workspace-dl' });
-      await transcriptService.downloadTranscript(fullResult._id, format, fullResult.originalFileName || 'transcript');
-      toast.success('Downloaded', { id: 'workspace-dl' });
+      toast.loading(`Preparing .${format}`, { id: "workspace-dl" });
+      await transcriptService.downloadTranscript(
+        fullResult._id,
+        format,
+        fullResult.originalFileName || "transcript",
+      );
+      toast.success("Downloaded", { id: "workspace-dl" });
     } catch {
-      toast.error('Download failed', { id: 'workspace-dl' });
+      toast.error("Download failed", { id: "workspace-dl" });
     }
   };
-
 
   // One shared stage transition: short fade, no scattered effects.
   const stageMotion = reduceMotion
@@ -182,13 +209,13 @@ export default function GenerateTranscript() {
       };
 
   const statusLabel =
-    stage === 'completed'
-      ? 'Transcript ready'
-      : stage === 'processing'
-        ? 'Transcribing'
-        : stage === 'preview'
-          ? 'Ready to transcribe'
-          : '';
+    stage === "completed"
+      ? "Transcript ready"
+      : stage === "processing"
+        ? "Transcribing"
+        : stage === "preview"
+          ? "Ready to transcribe"
+          : "";
 
   return (
     <div className="relative min-h-screen w-full overflow-x-hidden px-6 pb-24 pt-10 font-sans antialiased selection:bg-cta selection:text-cta-text">
@@ -201,12 +228,14 @@ export default function GenerateTranscript() {
       {/* Screen-reader announcements for stage changes */}
       <p className="sr-only" role="status" aria-live="polite">
         {statusLabel}
-        {stage === 'processing' ? ` ${progress}%` : ''}
+        {stage === "processing" ? ` ${progress}%` : ""}
       </p>
 
-      <div className={`z-10 mx-auto w-full text-center ${stage === 'completed' ? 'max-w-[1200px]' : 'max-w-[1080px]'}`}>
+      <div
+        className={`z-10 mx-auto w-full text-center ${stage === "completed" ? "max-w-[1200px]" : "max-w-[1080px]"}`}
+      >
         {/* 1. Hero */}
-        {stage !== 'completed' && <WorkspaceHero />}
+        {stage !== "completed" && <WorkspaceHero />}
 
         {/* Error */}
         <AnimatePresence>
@@ -219,11 +248,16 @@ export default function GenerateTranscript() {
               transition={{ duration: 0.2 }}
               className="mx-auto mt-8 flex max-w-[560px] items-start gap-3 rounded-xl bg-danger/[0.08] px-4 py-3 text-left"
             >
-              <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-danger" aria-hidden="true" />
-              <p className="flex-1 text-[14px] leading-relaxed text-danger">{serverError}</p>
+              <span
+                className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-danger"
+                aria-hidden="true"
+              />
+              <p className="flex-1 text-[14px] leading-relaxed text-danger">
+                {serverError}
+              </p>
               <button
                 type="button"
-                onClick={() => setServerError('')}
+                onClick={() => setServerError("")}
                 className="rounded-sm text-[13px] font-medium text-danger/70 transition-colors hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger/40"
               >
                 Dismiss
@@ -234,7 +268,7 @@ export default function GenerateTranscript() {
 
         <AnimatePresence mode="wait" initial={false}>
           {/* 2. Idle: ingestion */}
-          {stage === 'idle' && (
+          {stage === "idle" && (
             <motion.div key="idle" {...stageMotion}>
               <MediaIngestionInput
                 urlInput={urlInput}
@@ -246,12 +280,14 @@ export default function GenerateTranscript() {
           )}
 
           {/* 3. Preview */}
-          {stage === 'preview' && selectedMedia && (
+          {stage === "preview" && selectedMedia && (
             <motion.div key="preview" {...stageMotion} className="mt-12">
               <MediaPreviewCard
                 media={selectedMedia}
                 selectedLanguage={selectedLanguage}
                 onLanguageChange={setSelectedLanguage}
+                provider={provider}
+                onProviderChange={setProvider}
                 onGenerate={handleGenerate}
                 onReset={handleReset}
               />
@@ -259,25 +295,36 @@ export default function GenerateTranscript() {
           )}
 
           {/* 4. Processing / Completed workspace */}
-          {stage === 'processing' && (
-            <motion.div key="workspace" {...stageMotion} className="mt-12 space-y-10 text-left">
+          {stage === "processing" && (
+            <motion.div
+              key="workspace"
+              {...stageMotion}
+              className="mt-12 space-y-10 text-left"
+            >
               {/* Status header: plain row + one progress line */}
               <div>
                 <div className="flex items-center justify-between gap-4">
                   <div className="flex min-w-0 items-center gap-4">
-                    <AnimatedWaveform isProcessing={stage === 'processing'} />
+                    <AnimatedWaveform isProcessing={stage === "processing"} />
                     <div className="min-w-0">
                       <div className="flex items-baseline gap-3">
-                        <h2 className="text-[17px] font-semibold tracking-tight text-ink">{statusLabel}</h2>
-                        <span className="text-[13px] tabular-nums text-ink-subtle">{progress}%</span>
+                        <h2 className="text-[17px] font-semibold tracking-tight text-ink">
+                          {statusLabel}
+                        </h2>
+                        <span className="text-[13px] tabular-nums text-ink-subtle">
+                          {progress}%
+                        </span>
                       </div>
-                      <p className="mt-0.5 truncate text-[13px] text-ink-subtle" title={selectedMedia?.title}>
+                      <p
+                        className="mt-0.5 truncate text-[13px] text-ink-subtle"
+                        title={selectedMedia?.title}
+                      >
                         {selectedMedia?.title}
                       </p>
                     </div>
                   </div>
 
-                  {stage === 'processing' && (
+                  {stage === "processing" && (
                     <span className="hidden shrink-0 text-[13px] text-ink-subtle motion-safe:animate-pulse sm:block">
                       Streaming transcript
                     </span>
@@ -294,7 +341,7 @@ export default function GenerateTranscript() {
                 >
                   <div
                     className={`h-full rounded-full transition-[width] duration-300 ease-out ${
-                      stage === 'completed' ? 'bg-success' : 'bg-cta'
+                      stage === "completed" ? "bg-success" : "bg-cta"
                     }`}
                     style={{ width: `${progress}%` }}
                   />
@@ -308,14 +355,17 @@ export default function GenerateTranscript() {
                 </div>
 
                 <div className="lg:sticky lg:top-24 lg:col-span-5">
-                  <ProcessingTimeline currentStepIndex={timelineStep} progress={progress} />
+                  <ProcessingTimeline
+                    currentStepIndex={timelineStep}
+                    progress={progress}
+                  />
                 </div>
               </div>
             </motion.div>
           )}
 
           {/* 5. Completed: player + transcript studio */}
-          {stage === 'completed' && fullResult && (
+          {stage === "completed" && fullResult && (
             <motion.div key="studio" {...stageMotion} className="mt-4">
               <SyncedVideoStudio
                 transcriptData={fullResult}

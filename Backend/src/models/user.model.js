@@ -54,48 +54,64 @@ const userSchema = new mongoose.Schema(
       default: false,
     },
 
-    // =========================================================================
-    // ENTERPRISE OTP SECURITY FIELDS (Anti-Brute Force & Rate Limit)
-    // =========================================================================
-    verificationOtp: {
-      type: String,
-      default: null,
-    },
-
-    verificationOtpExpires: {
-      type: Date,
-      default: null,
-    },
-
-    // Rule: Max 5 attempts
-    verificationOtpAttempts: {
-      type: Number,
-      default: 0,
-    },
-
-    // Rule: 60s Resend Delay (Cooldown)
-    lastOtpSentAt: {
-      type: Date,
-      default: null,
-    },
-
     lastLoginAt: {
       type: Date,
       default: Date.now,
     },
+  subscription: {
+  plan: {
+    type: String,
+    default: "free",
+  },
+
+  status: {
+    type: String,
+    default: "active",
+  },
+
+  billingCycle: {
+    type: String,
+    enum: ["monthly", "yearly", "one_time"],
+    default: "monthly",
+  },
+
+  provider: {
+    type: String,
+    default: null,
+  },
+
+  startedAt: Date,
+
+  renewalDate: Date,
+
+  lastRenewalAt: Date,
+},
+
+credits: {
+  totalMinutes: {
+    type: Number,
+    default: 10,
+  },
+
+  usedMinutes: {
+    type: Number,
+    default: 0,
+  },
+
+  remainingMinutes: {
+    type: Number,
+    default: 10,
+  },
+},
   },
   {
     timestamps: true,
-  }
+  },
 );
 
 userSchema.methods.toJSON = function () {
   const userObject = this.toObject();
   delete userObject.password;
-  delete userObject.verificationOtp;
-  delete userObject.verificationOtpExpires;
-  delete userObject.verificationOtpAttempts;
-  delete userObject.lastOtpSentAt;
   delete userObject.__v;
   return userObject;
 };

@@ -4,6 +4,7 @@ import { ArrowRight, List, Waveform, X } from '@phosphor-icons/react';
 
 import { useAuth } from '../../contexts/AuthContext';
 import ThemeToggle from '../ui/ThemeToggle';
+import BrandLogo from '../ui/BrandLogo';
 
 const NAV_LINKS = [
   { label: 'How it works', href: '#how-it-works' },
@@ -64,10 +65,39 @@ export default function LandingNavbar() {
           to="/"
           className="flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25"
         >
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-cta text-cta-text">
-            <Waveform size={17} weight="bold" aria-hidden="true" />
-          </span>
-          <span className="text-[15px] font-semibold tracking-[-0.02em] text-ink">Audio Intel</span>
+{/* Trancira Neural Waveform Logo */}
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  viewBox="0 0 96 96"
+  width="28"
+  height="28"
+  fill="none"
+  className="h-7 w-7 shrink-0"
+>
+  <defs>
+    <linearGradient id="trancira_brand_grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stopColor="#2563EB" />
+      <stop offset="100%" stopColor="#4F46E5" />
+    </linearGradient>
+  </defs>
+  {/* Bar of the T */}
+  <rect x="0" y="0" width="96" height="16" rx="8" fill="url(#trancira_brand_grad)" />
+  {/* Central Neural Pillar */}
+  <rect x="40" y="0" width="16" height="96" rx="8" fill="url(#trancira_brand_grad)" />
+  {/* Left Resonant Wave */}
+  <rect x="0" y="24" width="16" height="48" rx="8" fill="url(#trancira_brand_grad)" />
+  {/* Right Resonant Wave */}
+  <rect x="80" y="24" width="16" height="48" rx="8" fill="url(#trancira_brand_grad)" />
+  {/* Left Speech Node */}
+  <circle cx="8" cy="88" r="4" fill="url(#trancira_brand_grad)" />
+  {/* Right Speech Node */}
+  <circle cx="88" cy="88" r="4" fill="url(#trancira_brand_grad)" />
+</svg>
+
+{/* Trancira Brand Name */}
+<span className="text-[17px] font-bold tracking-tight text-ink">
+  Trancira
+</span>
         </Link>
 
         <nav aria-label="Primary" className="hidden items-center gap-7 md:flex">

@@ -14,6 +14,7 @@ import {
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { ApiError } from "../utils/ApiError.js";
 import { setAuthCookies } from "../config/cookie.config.js";
+import User from "../models/user.model.js";
 
 // =========================================================================
 // 1. REGISTER (Ab cookies set nahi karega, OTP bhejkar email return karega)
@@ -193,14 +194,39 @@ async function refreshAccessToken(req, res, next) {
 // =========================================================================
 // 7. GET ME (Aapka exact existing getMe)
 // =========================================================================
-async function getMe(req, res, next) {
-  try {
-    const result = await getMeService(req.user.id);
-    return res.status(200).json(result);
-  } catch (error) {
-    next(error);
+// File: backend/src/controllers/auth.controllers.js
+
+export const getMe = asyncHandler(async (req, res) => {
+  const userId = req.user?.id || req.user?._id;
+  let user = await User.findById(userId);
+
+  if (!user) {
+    throw new ApiError(404, "User not found");
   }
-}
+
+  // AUTO-HEAL: Agar purane user ke paas credits nahi hain, to default Free quota set karein
+  if (!user.credits || user.credits.remainingMinutes === undefined || user.credits.totalMinutes === 0) {
+    user.credits = {
+      totalMinutes: 10,     // 10 min free Groq Turbo
+      usedMinutes: 0,
+      remainingMinutes: 10, // 10 min available
+    };
+    if (!user.subscription || !user.subscription.plan) {
+      user.subscription = {
+        plan: "free",
+        status: "active",
+      };
+    }
+    await user.save();
+    console.log(user.subscription);
+console.log(user.credits);
+  }
+
+  return res.status(200).json({
+    success: true,
+    user,
+  });
+});
 
 // =========================================================================
 // 8. GOOGLE AUTH (Aapka exact working googleAuth)
