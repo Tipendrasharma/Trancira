@@ -1,14 +1,9 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight, Waveform, XLogo } from '@phosphor-icons/react';
+import { ArrowRight } from '@phosphor-icons/react';
 
 import { useAuth } from '../../contexts/AuthContext';
 import Reveal from './Reveal';
-
-const X_HANDLE = 'Sharmatipendra_';
-const X_PROFILE_URL = `https://x.com/${X_HANDLE}`;
-
-const footerLink =
-  'rounded-sm text-ink-subtle transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25';
+import SiteFooter from './SiteFooter';
 
 export default function ConversionSection() {
   const { user } = useAuth();
@@ -47,40 +42,7 @@ export default function ConversionSection() {
         </Reveal>
       </section>
 
-      <footer className="px-6 pb-12 pt-6 font-sans text-[13px]">
-        <div className="mx-auto flex max-w-[1080px] flex-col items-center justify-between gap-6 sm:flex-row">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-6 w-6 items-center justify-center rounded-md bg-cta text-cta-text">
-              <Waveform size={14} weight="bold" aria-hidden="true" />
-            </span>
-            <span className="font-medium text-ink-soft">Audio Intel</span>
-            <span className="text-ink-faint">&copy; {new Date().getFullYear()}</span>
-          </div>
-
-          <nav aria-label="Footer" className="flex flex-wrap items-center justify-center gap-x-7 gap-y-3">
-            <Link to="/pricing" className={footerLink}>
-              Pricing
-            </Link>
-            <Link to="/contact" className={footerLink}>
-              Contact
-            </Link>
-            {!user && (
-              <Link to="/login" className={footerLink}>
-                Sign in
-              </Link>
-            )}
-            <a
-              href={X_PROFILE_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={`flex items-center gap-1.5 ${footerLink}`}
-            >
-              <XLogo size={13} weight="fill" aria-hidden="true" />@{X_HANDLE}
-              <span className="sr-only">(opens in a new tab)</span>
-            </a>
-          </nav>
-        </div>
-      </footer>
+      <SiteFooter user={user} />
     </>
   );
 }

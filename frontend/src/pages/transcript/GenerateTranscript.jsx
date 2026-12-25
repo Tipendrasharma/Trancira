@@ -10,9 +10,10 @@ import AnimatedWaveform from "../../components/workspace/AnimatedWaveform";
 import ProcessingTimeline from "../../components/workspace/ProcessingTimeline";
 import TranscriptStream from "../../components/workspace/TranscriptStream";
 import SyncedVideoStudio from "../../components/transcript/SyncedVideoStudio";
-import { buildUrlMedia, buildFileMedia } from "../../utils/media";
+import { buildUrlMedia, buildFileMedia } from "../../utils/Media";
 import { takePendingIngest } from "../../utils/pendingIngest";
 import { notifyTranscriptsChanged } from "../../utils/liveEvents";
+import { useAuth } from '../../contexts/AuthContext';
 
 export default function GenerateTranscript() {
   const reduceMotion = useReducedMotion();
@@ -26,7 +27,8 @@ export default function GenerateTranscript() {
   const [stage, setStage] = useState("idle");
   const [timelineStep, setTimelineStep] = useState(0);
   const [progress, setProgress] = useState(0);
-  const [provider, setProvider] = useState("local");
+ const { user, checkAuth } = useAuth();
+  const [provider, setProvider] = useState('groq'); 
 
   // Streaming Data
   const [fullResult, setFullResult] = useState(null);
@@ -42,79 +44,114 @@ export default function GenerateTranscript() {
   }, []);
 
   // Instant Media Selection (Link Submit)
-  const handleUrlSubmit = (e) => {
+  const handleUrlSubmit = async (e) => {
     e?.preventDefault();
-    setServerError("");
+    setServerError('');
     const trimmed = urlInput.trim();
     if (!trimmed) return;
+     
+    const preview = await buildUrlMedia(trimmed);
 
-    setSelectedMedia(buildUrlMedia(trimmed));
-    setStage("preview");
+    setSelectedMedia(preview);
+    setStage('preview');
   };
 
   // Instant Media Selection (Local File Drop)
-  const handleFileSelect = (file) => {
-    setServerError("");
-    setSelectedMedia(buildFileMedia(file));
-    setStage("preview");
+   const handleFileSelect = async (file) => {
+    setServerError('');
+    // Builds real video thumbnail instantly!
+    const preview = await buildFileMedia(file);
+    setSelectedMedia(preview);
+    setStage('preview');
   };
 
-  // Main Generation Pipeline
-  const runGeneration = async (media, language) => {
-    console.log("runGeneration Started");
+
+  // =============================================================================
+  // 2. UPDATED MASTER GENERATION FUNCTION (With Realtime Credit & Provider Sync)
+  // =============================================================================
+ // File: frontend/src/pages/transcript/GenerateTranscript.jsx
+
+  // =============================================================================
+  // TURBO RUN GENERATION: INSTANT 1-SECOND REVEAL (NO 4-MINUTE WAIT!)
+  // =============================================================================
+  const runGeneration = async (media, language = 'auto') => {
     if (!media) return;
 
-
-    setServerError("");
-    setStage("processing");
+    setServerError('');
+    setStage('processing');
     setProgress(5);
     setTimelineStep(0);
     setVisibleSegments([]);
 
     try {
       const formData = new FormData();
-      formData.append("provider", provider);
-      if (media.type === "file") {
-        formData.append("media", media.fileInstance);
+
+      // Media File or Video URL
+      if (media.type === 'file') {
+        formData.append('media', media.fileInstance);
+        formData.append('title', media.title || media.fileInstance.name);
       } else {
-        formData.append("videoUrl", media.url);
+        formData.append('videoUrl', media.url);
+        formData.append('title', media.title || media.url);
       }
 
-      if (language && language !== "auto") {
-        formData.append("language", language);
+      // Selected Engine ('local' vs 'groq')
+      formData.append('provider', provider);
+
+      // Language Parameter
+      if (language && language !== 'auto') {
+        formData.append('language', language);
       }
 
-      // Upload tracking (0% -> 30%)
-      const res = await transcriptService.generateTranscript(
-        formData,
-        (progressEvent) => {
-          if (progressEvent.total) {
-            const p = Math.round(
-              (progressEvent.loaded * 30) / progressEvent.total,
-            );
-            setProgress(Math.max(5, p));
-            if (p > 15) setTimelineStep(1);
-          }
-        },
-      );
+      // Upload progress tracking (0% -> 40%)
+      const res = await transcriptService.generateTranscript(formData, (progressEvent) => {
+        if (progressEvent.total) {
+          const p = Math.round((progressEvent.loaded * 40) / progressEvent.total);
+          setProgress(Math.max(5, p));
+          if (p > 15) setTimelineStep(1);
+        }
+      });
 
       const data = res.transcript || res.data || res;
       setFullResult(data);
-      setTimelineStep(2);
 
-      startProgressiveStream(data);
+      // =========================================================================
+      // INSTANT UNLOCK: Backend se aate hi 1 SECOND me transcript load karein!
+      // =========================================================================
+      const segments =
+        data.segments && data.segments.length > 0
+          ? data.segments
+          : [{ start: 0, end: 10, text: data.transcript }];
+
+      setTimelineStep(4);
+      setProgress(95);
+
+      // Poore segments ek jhatke me screen par daalein (Zero waiting!)
+      setVisibleSegments(segments);
+
+      // Finish instantly & open Synced Video Studio
+      setTimelineStep(5);
+      setProgress(100);
+      setStage('completed');
+      toast.success('Transcript complete');
+      notifyTranscriptsChanged();
+
+      // Live credit sync
+      await checkAuth();
+
     } catch (err) {
-      setServerError(
+      console.error('Generation Error:', err);
+      const errMsg =
         err.response?.data?.message ||
-          "Media processing failed. Check the file format or your connection.",
-      );
-      setStage("preview");
+        err.message ||
+        'Media processing failed. Check your connection or available credits.';
+      setServerError(errMsg);
+      setStage('preview');
     }
   };
-
+  // 3. UPDATED BUTTON CLICK HANDLER
   const handleGenerate = () => {
-    console.log("Button Clicked");
-
+    console.log('🚀 Generate Button Clicked. Provider:', provider);
     runGeneration(selectedMedia, selectedLanguage);
   };
 
@@ -138,37 +175,6 @@ export default function GenerateTranscript() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const startProgressiveStream = (data) => {
-    setTimelineStep(3);
-    if (streamTimerRef.current) clearInterval(streamTimerRef.current);
-
-    const segments =
-      data.segments && data.segments.length > 0
-        ? data.segments
-        : [{ start: 0, end: 10, text: data.transcript }];
-
-    let currentIdx = 0;
-    const total = segments.length;
-
-    streamTimerRef.current = setInterval(() => {
-      currentIdx++;
-      const pct = 30 + Math.round((currentIdx / total) * 70);
-      setProgress(Math.min(100, pct));
-      setVisibleSegments(segments.slice(0, currentIdx));
-
-      if (currentIdx > Math.floor(total * 0.7)) setTimelineStep(4);
-
-      if (currentIdx >= total) {
-        clearInterval(streamTimerRef.current);
-        streamTimerRef.current = null;
-        setTimelineStep(5);
-        setProgress(100);
-        setStage("completed");
-        toast.success("Transcript complete");
-        notifyTranscriptsChanged(); // the overview dashboard refreshes right away
-      }
-    }, 400);
-  };
 
   const handleReset = () => {
     if (streamTimerRef.current) clearInterval(streamTimerRef.current);

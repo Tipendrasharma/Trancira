@@ -456,7 +456,7 @@ export default function PricingPage() {
       {/* Editorial Clean Footer */}
       <footer className="border-t border-line py-8 px-6 text-[13px] text-ink-muted">
         <div className="mx-auto flex max-w-[1080px] flex-col items-center justify-between gap-4 sm:flex-row">
-          <p>&copy; {new Date().getFullYear()} Audio Intel Platform. All rights reserved.</p>
+          <p>&copy; {new Date().getFullYear()} Trancira Platform. All rights reserved.</p>
           <nav aria-label="Footer" className="flex items-center gap-6">
             <Link to="/" className={footerLink}>
               Home

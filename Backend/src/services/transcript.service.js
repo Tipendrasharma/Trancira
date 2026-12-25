@@ -10,6 +10,7 @@ import {
   isYouTubeUrl,
   getYouTubeCaptions,
 } from "../providers/youtubeCaption.provider.js";
+import User from "../models/user.model.js";
 
 import CreditEngine from "./creditEngine.service.js";
 
@@ -37,38 +38,46 @@ async function deductUserCredits({
     throw error;
   }
 }
-// MAIN TRANSCRIPTION SERVICE
-async function generateTranscriptService({ file, body, user }) {
-console.log("Submitting...");
-  let downloadedAudioPath = null;
 
+
+// MAIN TRANSCRIPTION SERVICE
+// File: backend/src/services/transcript.service.js
+// generateTranscriptService ke andar:
+
+async function generateTranscriptService({ file, body, user }) {
+  let downloadedAudioPath = null;
+  const requestedProvider = body.provider || 'groq'; // 'local' (Free) vs 'groq' (Pro)
+
+  // 1. CHECK CREDITS BEFORE RUNNING (If Pro Turbo is requested)
+  const userId = user.id || user._id;
+  const userDoc = await User.findById(userId);
+
+  if (requestedProvider === 'groq') {
+    const available = userDoc?.credits?.remainingMinutes || 0;
+    if (available <= 0) {
+      throw new Error("Your credits are exhausted. Please upgrade to Pro or switch to the Free Engine.");
+    }
+  }
 
   try {
     if (!file && !body.videoUrl) {
       throw new Error("Please upload a file or provide a video URL.");
     }
 
-    // =========================================================================
-    // CASE 1: USER UPLOADS LOCAL FILE (MP4, MP3, WAV up to 500MB)
-    // =========================================================================
+    // CASE 1: LOCAL FILE UPLOAD
     if (file) {
-      console.log(`📁 Processing uploaded file: ${file.originalname}`);
-
-      // Master Pipeline: Preprocess -> Auto-chunk if >24MB -> Groq -> Merge
-const mediaPath = file.path;
-
-const transcriptData = await runLargeFileTranscription({
-    mediaPath,
-    provider: body.provider || "local",
-    prompt: body.prompt,
-});
+      const transcriptData = await runLargeFileTranscription({
+        mediaPath: file.path,
+        language: body.language,
+        provider: requestedProvider,
+        prompt: body.prompt,
+      });
 
       const transcript = await Transcript.create({
-        user: user.id || user._id,
-        originalFileName: file.originalname,
-        source: file.mimetype?.startsWith("video/")
-          ? "video-file"
-          : "audio-file",
+        user: userId,
+        title: file.originalname || "Uploaded Media",
+        originalFileName: file.originalname || "Uploaded Media",
+        source: file.mimetype?.startsWith("video/") ? "video-file" : "audio-file",
         provider: transcriptData.provider,
         language: transcriptData.language,
         languageProbability: transcriptData.languageProbability,
@@ -76,55 +85,48 @@ const transcriptData = await runLargeFileTranscription({
         segments: transcriptData.segments,
       });
 
-      await deductUserCredits({
-        user,
-        durationSeconds: transcriptData.duration,
-        transcriptId: transcript._id,
-        fileName: file.originalname,
-      });
+      // DEDUCT ONLY IF PRO/GROQ IS USED! (Free = 0 deduct)
+      if (requestedProvider === 'groq') {
+        await deductUserCredits({
+          user,
+          durationSeconds: transcriptData.duration,
+          transcriptId: transcript._id,
+          fileName: file.originalname,
+        });
+      } else {
+        console.log("🆓 Free Engine used. Zero credits deducted!");
+      }
 
       return { success: true, transcript };
     }
 
-    // =========================================================================
-    // CASE 2: USER PROVIDES VIDEO URL (YouTube, Instagram, Facebook, TikTok)
-    // =========================================================================
+    // CASE 2: VIDEO URL (YouTube, Insta, FB, TikTok)
     if (body.videoUrl) {
       let transcriptData = null;
 
-      // STEP 1: Try Fast Caption Extraction for YouTube (1-2s, ₹0 Cost)
+      // YouTube Captions (Always 1s, ₹0 Cost)
       if (isYouTubeUrl(body.videoUrl)) {
-        console.log("⚡ Checking for existing YouTube captions...");
         transcriptData = await getYouTubeCaptions(body.videoUrl);
-        if (transcriptData) {
-          console.log(
-            "✅ Captions found! Transcribed in 1 second via YouTube Captions.",
-          );
-        }
       }
 
-      // STEP 2: FALLBACK (Download audio -> runLargeFileTranscription -> Groq)
+      // Fallback
       if (!transcriptData) {
-        console.log("🎙️ No captions available. Downloading audio track...");
-
-        // Download Audio Track via yt-dlp to local temporary MP3
         downloadedAudioPath = await downloadMediaAudio(body.videoUrl);
-
-        // Send local audio file to Master Pipeline (Auto-chunks if >24MB!)
-        console.log(
-          "⚙️ Running downloaded audio through Master Transcription Engine...",
-        );
         transcriptData = await runLargeFileTranscription({
-          mediaPath:downloadedAudioPath,
-          provider: body.provider || "local",
+          mediaPath: downloadedAudioPath,
+          language: body.language,
+          provider: requestedProvider,
           prompt: body.prompt,
         });
       }
 
-      // STEP 3: Normalize and Save to MongoDB
+      const finalTitle = body.title || body.videoUrl;
+
       const transcript = await Transcript.create({
-        user: user.id || user._id,
-        originalFileName: body.videoUrl,
+        user: userId,
+        title: finalTitle,
+        originalFileName: finalTitle,
+        sourceUrl: body.videoUrl,
         source: "video-url",
         provider: transcriptData.provider,
         language: transcriptData.language,
@@ -133,24 +135,23 @@ const transcriptData = await runLargeFileTranscription({
         segments: transcriptData.segments,
       });
 
-      await deductUserCredits({
-        user,
-        durationSeconds: transcriptData.duration || 120,
-        transcriptId: transcript._id,
-        fileName: body.videoUrl,
-      });
+      // Deduct only if Groq was actually used (Captions = Free)
+      if (requestedProvider === 'groq' && transcriptData.provider !== 'youtube-captions') {
+        await deductUserCredits({
+          user,
+          durationSeconds: transcriptData.duration || 60,
+          transcriptId: transcript._id,
+          fileName: body.videoUrl,
+        });
+      } else {
+        console.log("⚡ Zero credits deducted (Free Engine or YouTube Captions used).");
+      }
 
       return { success: true, transcript };
     }
   } finally {
-    // GUARANTEED CLEANUP: Dono temporary files delete hongi
-    if (file?.path) {
-      await fs.unlink(file.path).catch(() => {});
-    }
-    if (downloadedAudioPath) {
-      await fs.unlink(downloadedAudioPath).catch(() => {});
-      console.log("🧹 Cleaned up temporary downloaded YouTube audio.");
-    }
+    if (file?.path) await fs.unlink(file.path).catch(() => {});
+    if (downloadedAudioPath) await fs.unlink(downloadedAudioPath).catch(() => {});
   }
 }
 
@@ -240,6 +241,8 @@ async function searchTranscriptService({ search, user }) {
     .limit(50)
     .lean();
 }
+
+
 
 export {
   generateTranscriptService,

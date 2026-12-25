@@ -18,13 +18,7 @@ export default function HeroSection() {
 
   return (
     <section className="relative px-6 pb-8 pt-36 text-center sm:pt-44">
-      <motion.p
-        {...enter(0)}
-        className="inline-flex items-center gap-2 rounded-full bg-ink/[0.05] px-3.5 py-1.5 text-[13px] text-ink-muted"
-      >
-        <span className="h-1.5 w-1.5 rounded-full bg-success" aria-hidden="true" />
-        Powered by Whisper Large v3
-      </motion.p>
+      
 
       <motion.h1
         {...enter(0.05)}

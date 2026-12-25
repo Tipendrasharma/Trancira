@@ -5,7 +5,7 @@ export default function PaygSlider({ currency, onPurchase }) {
   const [hours, setHours] = useState(5); // Default 5 hours
 
   const isINR = currency === 'INR';
-  const ratePerHour = isINR ? 15 : 1;
+  const ratePerHour = isINR ? 11 : 1;
   const currencySymbol = isINR ? '₹' : '$';
   const totalAmount = hours * ratePerHour;
   const totalMinutes = hours * 60;

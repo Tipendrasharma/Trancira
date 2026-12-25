@@ -8,7 +8,7 @@ export class ResendProvider {
   async sendEmail({ to, subject, html }) {
     try {
       const result = await resend.emails.send({
-        from: "Audio Intel <onboarding@resend.dev>", // Resend Sandbox (Domain aane par custom domain ban jayega)
+        from: "Trancira <onboarding@resend.dev>", // Resend Sandbox (Domain aane par custom domain ban jayega)
         to: [to],
         subject,
         html,

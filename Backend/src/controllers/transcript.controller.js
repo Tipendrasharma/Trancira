@@ -4,7 +4,8 @@ import {
   getTranscriptByIdService,
   deleteTranscriptService,
   downloadTranscriptService,
-  searchTranscriptService
+  searchTranscriptService,
+
 } from "../services/transcript.service.js";
 import Transcript from "../models/transcript.model.js";
 
@@ -118,10 +119,13 @@ async function getPublicTranscriptById(req, res, next) {
   }
 }
 
+
+
 export default {
   generateTranscript,
   getTranscriptHistory,
   getTranscriptById,
+
   getPublicTranscriptById,
   deleteTranscript,
   downloadTranscript,

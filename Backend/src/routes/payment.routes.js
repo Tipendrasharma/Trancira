@@ -5,7 +5,7 @@ import {
   getPublicPricing, 
   createOrder, 
   verifyRazorpayPayment, 
-  getBillingHistory 
+  getBillingHistory,
 } from "../controllers/payment.controller.js";
 import { 
   handleRazorpayWebhook, 
@@ -45,5 +45,6 @@ router.post("/verify-razorpay", authenticate, verifyRazorpayPayment);
 
 // User Invoices & Billing History
 router.get("/history", authenticate, getBillingHistory);
+
 
 export default router;

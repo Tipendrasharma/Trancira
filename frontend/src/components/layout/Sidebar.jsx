@@ -22,8 +22,8 @@ import {
 import { useAuth } from "../../contexts/AuthContext";
 import { useTheme } from "../../contexts/ThemeContext";
 import { transcriptService } from "../../services/transcript/transcript.service";
-import AccountDetailsModal from "../profile/AccountDetailsModal";
 import BrandLogo from "../ui/BrandLogo";
+import UserAvatar from "../ui/UserAvatar";
 
 export default function Sidebar({
   onCloseMobile,
@@ -260,7 +260,7 @@ export default function Sidebar({
                             className="text-ink-muted group-hover:text-blue-500 shrink-0"
                           />
                           <span className="truncate">
-                            {item.originalFileName}
+                            {item.title || item.originalFileName}
                           </span>
                         </button>
                       ))
@@ -300,7 +300,7 @@ export default function Sidebar({
                 <button
                   onClick={() => {
                     setProfileMenuOpen(false);
-                    setAccountModalOpen(true);
+                    navigate("/dashboard/settings"); // <-- Seedha naye page par jayega
                   }}
                   className="w-full flex items-center space-x-2.5 px-3 py-2 rounded-xl text-[13px] text-ink-muted hover:text-ink hover:bg-elevated transition-colors cursor-pointer"
                 >
@@ -389,9 +389,7 @@ export default function Sidebar({
                 : "w-full p-2 justify-between"
             } ${profileMenuOpen ? "bg-elevated" : "hover:bg-elevated/60"}`}
           >
-            <div className="h-8 w-8 rounded-full bg-cta text-cta-text flex items-center justify-center text-[12px] font-bold uppercase shrink-0">
-              {user?.fullName?.charAt(0) || user?.email?.charAt(0) || "U"}
-            </div>
+            <UserAvatar user={user} size="sm" />
 
             {!isCollapsed && (
               <>
@@ -401,17 +399,17 @@ export default function Sidebar({
                   </p>
                   <p className="text-[10px] font-mono mt-0.5 uppercase tracking-wider font-semibold">
                     {user?.subscription?.plan === "pro_monthly" && (
-                      <span className="text-blue-500">PRO MONTHLY 💎</span>
+                      <span className="text-blue-500">PRO MONTHLY </span>
                     )}
                     {user?.subscription?.plan === "pro_yearly" && (
-                      <span className="text-emerald-500">PRO ANNUAL 🚀</span>
+                      <span className="text-emerald-500">PRO ANNUAL </span>
                     )}
                     {user?.subscription?.plan === "payg" && (
-                      <span className="text-amber-500">PAY AS YOU GO ⚡</span>
+                      <span className="text-amber-500">PAY AS YOU GO </span>
                     )}
                     {(!user?.subscription?.plan ||
                       user?.subscription?.plan === "free") && (
-                      <span className="text-ink-muted">FREE TIER 🆓</span>
+                      <span className="text-ink-muted">FREE TIER </span>
                     )}
                   </p>
                 </div>
@@ -425,11 +423,6 @@ export default function Sidebar({
           </button>
         </div>
       </motion.aside>
-
-      <AccountDetailsModal
-        isOpen={accountModalOpen}
-        onClose={() => setAccountModalOpen(false)}
-      />
     </>
   );
 }

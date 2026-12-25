@@ -31,7 +31,7 @@ export const globalApiLimiter = rateLimit({
     next(
       new ApiError(
         429,
-        "Too many requests to Audio Intel API. Please slow down."
+        "Too many requests to Trancira API. Please slow down."
       )
     );
   },

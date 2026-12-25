@@ -12,7 +12,7 @@ export default function DashboardLayout() {
       
       {/* Mobile Topbar */}
       <div className="lg:hidden fixed top-0 left-0 right-0 h-14 bg-surface/90 backdrop-blur-md border-b border-line px-4 flex items-center justify-between z-40">
-        <span className="font-semibold text-[15px] tracking-tight text-ink">Audio Intel</span>
+        <span className="font-semibold text-[15px] tracking-tight text-ink">Trancira</span>
         <button
           onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
           className="text-ink-muted hover:text-ink p-1"

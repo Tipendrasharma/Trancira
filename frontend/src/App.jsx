@@ -16,6 +16,9 @@ import NotFoundPage from './pages/public/NotFoundPage';
 // Auth Pages (Google OAuth Integrated)
 import LoginPage from './pages/auth/LoginPage';
 import RegisterPage from './pages/auth/RegisterPage';
+import PrivacyPolicy from './pages/policy/PrivacyPolicy';
+import TermsOfService from './pages/policy/Terms';
+
 
 // Protected Dashboard Workspace
 import DashboardLayout from './layouts/DashboardLayout';
@@ -58,7 +61,9 @@ export default function App() {
             {/* Auth */}
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
-
+            <Route path="/privacy" element={<PrivacyPolicy />} />
+            <Route path="/terms" element={<TermsOfService />} />
+           
             {/* Protected dashboard */}
             <Route element={<ProtectedRoute />}>
               <Route path="/dashboard" element={<DashboardLayout />}>

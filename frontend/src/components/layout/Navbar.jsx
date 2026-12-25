@@ -4,7 +4,6 @@ import { ArrowRight, List, Waveform, X } from '@phosphor-icons/react';
 
 import { useAuth } from '../../contexts/AuthContext';
 import ThemeToggle from '../ui/ThemeToggle';
-import BrandLogo from '../ui/BrandLogo';
 
 const NAV_LINKS = [
   { label: 'How it works', href: '#how-it-works' },

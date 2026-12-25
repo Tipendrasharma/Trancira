@@ -23,14 +23,14 @@ export const getOtpEmailHtml = ({ otp, fullName }) => {
       </head>
       <body>
         <div class="container">
-          <div class="badge"><span class="dot"></span>AUDIO INTEL STUDIO</div>
+          <div class="badge"><span class="dot"></span>Trancira STUDIO</div>
           <h1>Verification Code</h1>
           <p>Hi ${fullName || 'there'}, enter this 6-digit code to verify your identity and activate your studio workspace.</p>
           <div class="otp-card">
             <div class="otp-code">${otp}</div>
           </div>
           <p class="warning">Expires in 10 minutes • Strictly confidential.<br>If you did not request this code, no action is needed.</p>
-          <div class="footer">&copy; ${new Date().getFullYear()} Audio Intel Platform. All rights reserved.</div>
+          <div class="footer">&copy; ${new Date().getFullYear()} Trancira Platform. All rights reserved.</div>
         </div>
       </body>
     </html>

@@ -9,10 +9,42 @@ const transcriptSchema = new mongoose.Schema(
       index: true,
     },
 
+    title: {
+      type: String,
+      trim: true,
+      default: function () {
+        return this.originalFileName || "Untitled Transcript";
+      },
+    },
+
     originalFileName: {
       type: String,
       required: true,
       trim: true,
+    },
+
+    // 2. YouTube Channel / Creator Name
+    channelName: {
+      type: String,
+      default: null,
+    },
+
+    // 3. HD Thumbnail URL
+    thumbnail: {
+      type: String,
+      default: null,
+    },
+
+    // 4. Extracted YouTube Video ID
+    videoId: {
+      type: String,
+      default: null,
+    },
+
+    // 5. Source Information
+    sourceUrl: {
+      type: String,
+      default: null,
     },
 
     source: {
@@ -56,7 +88,7 @@ const transcriptSchema = new mongoose.Schema(
   },
   {
     timestamps: true,
-  }
+  },
 );
 
 // =========================================================================

@@ -1,3 +1,5 @@
+// File: frontend/src/pages/dashboard/DashboardOverview.jsx
+
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
@@ -5,7 +7,7 @@ import { CircleNotch, Plus, WarningCircle } from '@phosphor-icons/react';
 
 import { useAuth } from '../../contexts/AuthContext';
 import { useLiveTranscripts } from '../../hooks/useLiveTranscripts';
-import { buildDaily, computeStats, formatDuration } from '../../utils/dashboardStats';
+import { buildDaily, computeStats } from '../../utils/dashboardStats';
 import LiveStatus from '../../components/dashboard/LiveStatus';
 import ActivityChart from '../../components/dashboard/ActivityChart';
 import BreakdownList from '../../components/dashboard/BreakdownList';
@@ -14,11 +16,31 @@ import PlanUsage from '../../components/dashboard/PlanUsage';
 
 const monthFormat = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' });
 
-function Stat({ label, value, note }) {
+// Updated Stat tile with duration in small parentheses ( )
+function Stat({ label, value, unit, duration, note }) {
   return (
-    <div>
+    <div className="text-left font-sans">
       <p className="text-[13px] text-ink-subtle">{label}</p>
-      <p className="mt-2 text-[38px] font-semibold leading-none tracking-[-0.04em] tabular-nums text-ink">{value}</p>
+      
+      <div className="mt-2 flex items-baseline flex-wrap gap-2">
+        <span className="text-[36px] sm:text-[38px] font-semibold leading-none tracking-[-0.04em] tabular-nums text-ink">
+          {value}
+        </span>
+
+        {unit && (
+          <span className="text-[14px] text-ink-muted font-normal">
+            {unit}
+          </span>
+        )}
+
+        {/* Chhota sa duration in parentheses ( ) */}
+        {duration && (
+          <span className="text-[16px] sm:text-[18px] text-ink-muted font-normal font-mono">
+            ({duration})
+          </span>
+        )}
+      </div>
+
       {note && <p className="mt-2.5 text-[13px] leading-snug text-ink-subtle">{note}</p>}
     </div>
   );
@@ -49,11 +71,9 @@ export default function DashboardOverview() {
   const stats = useMemo(() => computeStats(items), [items]);
   const daily = useMemo(() => buildDaily(items, range), [items, range]);
 
-  // Credits change after every transcript, so re-read the account when the list changes.
   const listSignature = useMemo(() => items.map((i) => `${i._id}:${i.status || ''}`).join('|'), [items]);
   useEffect(() => {
     if (typeof refreshUser === 'function') refreshUser();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [listSignature]);
 
   const firstName = user?.fullName?.trim().split(/\s+/)[0];
@@ -68,17 +88,8 @@ export default function DashboardOverview() {
           transition: { duration: 0.45, delay, ease: [0.22, 1, 0.36, 1] },
         };
 
-  // What the "Audio transcribed" tile can honestly say
-  const audioValue = stats.withDuration > 0 ? formatDuration(stats.seconds) : '—';
-  const audioNote =
-    stats.withDuration === 0
-      ? 'Length is not stored for your transcripts yet.'
-      : stats.withDuration < stats.total
-        ? `Counted from ${stats.withDuration} of ${stats.total} transcripts that have a stored length.`
-        : 'Across all your transcripts.';
-
   return (
-    <div className="mx-auto w-full max-w-[1080px] px-6 py-12 font-sans text-ink antialiased selection:bg-cta selection:text-cta-text">
+    <div className="mx-auto w-full max-w-[1080px] px-6 py-12 font-sans text-ink antialiased selection:bg-cta selection:text-cta-text text-left">
       {/* Header */}
       <motion.header {...enter(0)} className="flex flex-wrap items-end justify-between gap-6">
         <div>
@@ -99,7 +110,7 @@ export default function DashboardOverview() {
           <LiveStatus status={status} updatedAt={updatedAt} isRefreshing={isRefreshing} onRefresh={refresh} />
           <Link
             to="/dashboard"
-            className="group inline-flex h-10 items-center gap-2 rounded-full bg-cta px-5 text-[13px] font-medium text-cta-text transition-all duration-150 hover:bg-cta/85 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+            className="group inline-flex h-10 items-center gap-2 rounded-full bg-cta px-5 text-[13px] font-medium text-cta-text transition-all duration-150 hover:bg-cta/85 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
           >
             <Plus size={14} weight="bold" aria-hidden="true" />
             New transcript
@@ -131,7 +142,7 @@ export default function DashboardOverview() {
               <button
                 type="button"
                 onClick={refresh}
-                className="mt-3 rounded-md text-[13px] font-medium text-ink underline decoration-ink/30 underline-offset-4 transition-colors hover:decoration-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/25"
+                className="mt-3 rounded-md text-[13px] font-medium text-ink underline decoration-ink/30 underline-offset-4 transition-colors hover:decoration-ink"
               >
                 Try again
               </button>
@@ -147,7 +158,7 @@ export default function DashboardOverview() {
             </p>
             <Link
               to="/dashboard"
-              className="mt-8 inline-flex h-11 items-center rounded-full bg-cta px-7 text-[14px] font-medium text-cta-text transition-colors hover:bg-cta/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
+              className="mt-8 inline-flex h-11 items-center rounded-full bg-cta px-7 text-[14px] font-medium text-cta-text transition-colors hover:bg-cta/85"
             >
               Create your first transcript
             </Link>
@@ -162,22 +173,42 @@ export default function DashboardOverview() {
               </p>
             )}
 
-            {/* Key numbers */}
+            {/* ========================================================= */}
+            {/* 4 CARDS: WORDS + DURATION IN SMALL ( ) PARENTHESES        */}
+            {/* ========================================================= */}
             <motion.div {...enter(0.05)} className="grid grid-cols-2 gap-x-8 gap-y-10 lg:grid-cols-4">
+              
+              {/* TILE 1: Transcripts + Total Duration in ( ) */}
               <Stat
                 label="Transcripts"
                 value={stats.total.toLocaleString()}
-                note={`${stats.last7} in the last 7 days`}
+                duration={stats.totalDuration}
+                note={`${stats.last7} in the last 7 days (${stats.last7Duration})`}
               />
+
+              {/* TILE 2: This month + Month Duration in ( ) */}
               <Stat
                 label="This month"
                 value={stats.thisMonth.toLocaleString()}
+                duration={stats.thisMonthDuration}
                 note={monthFormat.format(new Date())}
               />
-              <Stat label="Audio transcribed" value={audioValue} note={audioNote} />
+
+              {/* TILE 3: Audio Transcribed (Words + Duration in ( )) */}
+              <Stat 
+                label="Audio transcribed" 
+                value={stats.audioWords.toLocaleString()}
+                unit="words"
+                duration={stats.audioDuration}
+                note={`From ${stats.audioCount} uploaded audio files`}
+              />
+
+              {/* TILE 4: Total Spoken Words + Overall Duration in ( ) */}
               <Stat
-                label="Words"
+                label="Total Words"
                 value={stats.words.toLocaleString()}
+                unit="words"
+                duration={stats.totalDuration}
                 note={`About ${Math.max(1, Math.ceil(stats.words / 200))} min of reading`}
               />
             </motion.div>

@@ -13,9 +13,12 @@ export const transcriptService = {
       data = payload;
     }
 
-const response = await apiClient.post('/transcript', data, {
-  onUploadProgress,
-});
+  const response = await apiClient.post('/transcript', payload, {
+      headers: {
+        'Content-Type': undefined, // <-- Browser ko boundary generate karne dein!
+      },
+      onUploadProgress,
+    });
     return response.data;
   },
 
@@ -48,6 +51,7 @@ const response = await apiClient.post('/transcript', data, {
     const response = await apiClient.get(`/transcript/public/${id}`);
     return response.data;
   },
+
 
   // GET /api/transcript/:id/download/:format
   downloadTranscript: async (id, format, fileName = 'transcript') => {

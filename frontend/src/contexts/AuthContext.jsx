@@ -34,6 +34,7 @@ export const AuthProvider = ({ children }) => {
     const data = await authService.login(credentials);
     const verifiedUser = data.user || data.data?.user || data;
     setUser(verifiedUser);
+     await checkAuth();
     return data;
   };
 
@@ -42,6 +43,7 @@ export const AuthProvider = ({ children }) => {
     const data = await authService.googleAuth({ credential, code });
     const verifiedUser = data.user || data.data?.user || data;
     setUser(verifiedUser);
+     await checkAuth();
     return verifiedUser;
   };
 

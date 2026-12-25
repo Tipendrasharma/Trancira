@@ -5,37 +5,37 @@ const rows = [
     feature: 'Processing Speed',
     manual: '4 – 8 hours',
     generic: '15 – 30 mins',
-    audioIntel: '< 30 seconds (10x Realtime)',
+    trancira: '< 30 seconds (10x Realtime)',
   },
   {
     feature: 'Accuracy Benchmark',
     manual: '~90% (Typo prone)',
     generic: '~82% (Frequent mistranslations)',
-    audioIntel: '98.4% (Whisper Large-v3)',
+    trancira: '98.4% (Whisper Large-v3)',
   },
   {
     feature: 'Native Subtitle Sync (.SRT/.VTT)',
     manual: false,
     generic: 'Basic blocks only',
-    audioIntel: 'Frame-Accurate Milliseconds',
+    trancira: 'Frame-Accurate Milliseconds',
   },
   {
     feature: 'Direct YouTube, Insta & FB Links',
     manual: false,
     generic: false,
-    audioIntel: true,
+    trancira: true,
   },
   {
     feature: 'Synced Karaoke Player (Click-to-Seek)',
     manual: false,
     generic: false,
-    audioIntel: true,
+    trancira: true,
   },
   {
     feature: 'Data Sovereignty & Privacy',
     manual: 'Human listens to audio',
     generic: 'Retention for AI training',
-    audioIntel: '100% Ephemeral (Purged post-decode)',
+    trancira: '100% Ephemeral (Purged post-decode)',
   },
 ];
 
@@ -52,7 +52,7 @@ export default function ComparisonMatrix() {
           Manual transcription is dead. See the difference.
         </h2>
         <p className="text-[15px] text-zinc-600 dark:text-zinc-400 mt-3 leading-relaxed">
-          Why creators and media engineering teams trust Audio Intel over outdated transcription workflows.
+          Why creators and media engineering teams trust Trancira over outdated transcription workflows.
         </p>
       </div>
 
@@ -66,7 +66,7 @@ export default function ComparisonMatrix() {
                 <th className="py-4 px-5 font-semibold text-center">Manual Freelancers</th>
                 <th className="py-4 px-5 font-semibold text-center">Generic APIs</th>
                 <th className="py-4 px-6 font-semibold text-center text-blue-600 dark:text-blue-400 bg-blue-50/50 dark:bg-blue-950/20">
-                  Audio Intel Studio
+                  Trancira Studio
                 </th>
               </tr>
             </thead>
@@ -95,13 +95,13 @@ export default function ComparisonMatrix() {
                     )}
                   </td>
 
-                  {/* Audio Intel */}
+                  {/* Trancira */}
                   <td className="py-4 px-6 text-center font-semibold text-zinc-950 dark:text-white bg-blue-50/30 dark:bg-blue-950/10">
-                    {row.audioIntel === true ? (
+                    {row.trancira === true ? (
                       <Check size={16} weight="bold" className="text-emerald-500 mx-auto" />
                     ) : (
                       <span className="font-mono text-[12px] text-blue-600 dark:text-blue-400">
-                        {row.audioIntel}
+                        {row.trancira}
                       </span>
                     )}
                   </td>

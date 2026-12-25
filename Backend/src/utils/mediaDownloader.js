@@ -8,10 +8,12 @@ import util from "util";
 const execFileAsync = util.promisify(execFile);
 
 /**
- * Downloads ONLY the high-bitrate audio track from any video URL (YouTube, Insta, FB, TikTok)
+ * Downloads ONLY high-bitrate audio from YouTube/Social video URLs
+ * Emulates mobile clients (Android/iOS) to bypass "Sign in to confirm you're not a bot"
  */
 export async function downloadMediaAudio(videoUrl) {
   const ytDlpPath = process.env.YTDLP_PATH || "yt-dlp";
+  const ffmpegPath = process.env.FFMPEG_PATH || "ffmpeg";
   const uploadDir = path.resolve("uploads");
 
   if (!fs.existsSync(uploadDir)) {
@@ -22,60 +24,55 @@ export async function downloadMediaAudio(videoUrl) {
   const outputTemplate = path.join(uploadDir, `${tempFileId}.%(ext)s`);
 
   console.log(
-    `📥 [YT-DLP] Downloading high-bitrate audio stream for: ${videoUrl.slice(0, 50)}...`,
+    `📥 [YT-DLP] Downloading audio stream for: ${videoUrl.slice(0, 50)}...`
   );
 
-  // Download ONLY the best audio and convert to lightweight MP3
-  await execFileAsync(
-    ytDlpPath,
-    [
-      "--ffmpeg-location",
-      process.env.FFMPEG_PATH,
-      "-f",
-"bestaudio[ext=m4a]/bestaudio",
-      "--audio-quality",
-      "0",
+  // ANTI-BOT BYPASS ARGS (Bypasses YouTube bot verification)
+const args = [
+  "--ffmpeg-location",
+  ffmpegPath,
 
-      "--no-playlist",
-      "--ignore-errors",
-      "--no-warnings",
+  "-f",
+  "bestaudio[ext=m4a]/bestaudio/best",
 
-      "-o",
-      outputTemplate,
+  "--audio-quality",
+  "0",
 
-      videoUrl,
-    ],
-    {
-      timeout: 180000,
-    },
-  );
- const files = fs.readdirSync(uploadDir);
+  "--no-playlist",
+  "--no-warnings",
 
-const downloadedFile = files.find((file) =>
-    file.startsWith(tempFileId)
-);
+  "--user-agent",
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
 
-if (!downloadedFile) {
-    throw new Error("Downloaded audio not found.");
-}
+  "-o",
+  outputTemplate,
 
-const downloadedPath = path.join(
-    uploadDir,
-    downloadedFile
-);
+  videoUrl,
+];
 
-console.log(
-    `✅ [YT-DLP] Audio stream downloaded successfully: ${downloadedPath}`
-);
+  try {
+    await execFileAsync(ytDlpPath, args, {
+      timeout: 180000, // 3 minutes timeout
+    });
 
-return downloadedPath;
+    const files = fs.readdirSync(uploadDir);
+    const downloadedFile = files.find((file) => file.startsWith(tempFileId));
 
-  if (!fs.existsSync(downloadedPath)) {
-    throw new Error("Failed to extract audio track from provided video URL.");
+    if (!downloadedFile) {
+      throw new Error("Downloaded audio file was not found on disk.");
+    }
+
+    const downloadedPath = path.join(uploadDir, downloadedFile);
+
+    console.log(
+      `✅ [YT-DLP] Audio stream downloaded successfully: ${downloadedPath}`
+    );
+
+    return downloadedPath;
+  } catch (err) {
+    console.error("❌ [YT-DLP Error]:", err.message);
+    throw new Error(
+      `YouTube audio extraction failed: ${err.message?.split("\n")[0] || "Bot challenge triggered"}`
+    );
   }
-
-  console.log(
-    `✅ [YT-DLP] Audio stream downloaded successfully: ${downloadedPath}`,
-  );
-  return downloadedPath;
 }

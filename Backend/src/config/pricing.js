@@ -13,12 +13,12 @@ export const CURRENCIES = {
 };
 
 export const PRICING_CONFIG = {
-  // 1. FREE FOREVER
+  // 1. FREE PLAN: 30 Minutes Free Groq Turbo
   [PLANS.FREE]: {
     id: 'free',
     name: 'Starter',
-    quotaMinutes: 10, // 10 minutes free Groq Turbo
-    maxFileSizeMb: 100, // 100 MB max upload
+    quotaMinutes: 30, // <-- Updated to 30 mins
+    maxFileSizeMb: 100,
     billingCycle: 'free',
     prices: {
       [CURRENCIES.INR]: { amount: 0, formatted: '₹0' },
@@ -29,7 +29,7 @@ export const PRICING_CONFIG = {
       { text: 'File upload up to 100 MB', available: true },
       { text: 'Audio & Video transcription', available: true },
       { text: 'TXT / SRT / VTT Download', available: true },
-      { text: '10 min free Groq (fast)', available: true },
+      { text: '30 min free Groq (fast)', available: true }, // <-- 30 min
       { text: 'Fast Processing', available: false },
       { text: 'Priority Queue', available: false },
     ],
@@ -39,8 +39,7 @@ export const PRICING_CONFIG = {
   [PLANS.PRO_MONTHLY]: {
     id: 'pro_monthly',
     name: 'Pro Monthly',
-    description: 'High-speed Whisper engine for creators & professionals.',
-    quotaMinutes: 600, // 600 minutes / month
+    quotaMinutes: 600,
     maxFileSizeMb: 500,
     billingCycle: 'monthly',
     gateway: {
@@ -65,8 +64,7 @@ export const PRICING_CONFIG = {
   [PLANS.PRO_YEARLY]: {
     id: 'pro_yearly',
     name: 'Pro Annual',
-    description: 'Best value for serious editors and media teams.',
-    quotaMinutes: 600, // 600 minutes renewed every month
+    quotaMinutes: 600,
     maxFileSizeMb: 500,
     billingCycle: 'yearly',
     gateway: {
@@ -86,15 +84,14 @@ export const PRICING_CONFIG = {
     ],
   },
 
-  // 4. PAY AS YOU GO (₹15 / $1 per Hour)
+  // 4. PAY AS YOU GO (₹11 / $1 per Hour)
   [PLANS.PAYG]: {
     id: 'payg',
     name: 'Pay As You Go',
-    description: 'No recurring subscription. Pay only for what you transcribe.',
     billingCycle: 'one_time',
-    expiryMonths: 6, // 6 months validity
+    expiryMonths: 6,
     ratePerHour: {
-      [CURRENCIES.INR]: { amount: 15, paise: 1500, currency: 'INR', symbol: '₹' },
+      [CURRENCIES.INR]: { amount: 11, paise: 1100, currency: 'INR', symbol: '₹' }, // <-- Updated to ₹11
       [CURRENCIES.USD]: { amount: 1, cents: 100, currency: 'USD', symbol: '$' },
     },
     features: [
@@ -107,9 +104,6 @@ export const PRICING_CONFIG = {
   },
 };
 
-// =============================================================================
-// THE EXPORTED CALCULATOR (Named 'calculatePayg' for payment.service.js)
-// =============================================================================
 export function calculatePayg(hours = 1, currency = CURRENCIES.INR) {
   const safeHours = Math.max(1, Math.min(50, Math.floor(hours)));
   const rateConfig =
@@ -120,7 +114,7 @@ export function calculatePayg(hours = 1, currency = CURRENCIES.INR) {
   const totalMinutes = safeHours * 60;
 
   const expiresAt = new Date();
-  expiresAt.setMonth(expiresAt.getMonth() + 6); // 6 Months Validity
+  expiresAt.setMonth(expiresAt.getMonth() + 6);
 
   return {
     hours: safeHours,
@@ -133,7 +127,6 @@ export function calculatePayg(hours = 1, currency = CURRENCIES.INR) {
   };
 }
 
-// Alias to ensure 100% backward-compatibility
 export const calculatePaygDetails = calculatePayg;
 
 export function getPlanDetails(planKey) {

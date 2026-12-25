@@ -1,194 +1,202 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+// File: frontend/src/pages/settings/SettingsPage.jsx
+
+import { useState, useEffect } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { 
   User, 
-  Mail, 
-  ShieldCheck, 
-  KeyRound, 
+  EnvelopeSimple, 
+  Sparkle, 
+  CreditCard, 
   Clock, 
-  RefreshCw, 
-  LogOut, 
-  CheckCircle2, 
-  Cpu
-} from 'lucide-react';
+  ShieldCheck, 
+  SignOut,
+  CalendarBlank,
+  FileAudio,
+  WarningOctagon,
+  ArrowRight
+} from '@phosphor-icons/react';
 
 import { useAuth } from '../../contexts/AuthContext';
+import { paymentService } from '../../services/payment.service';
+import { transcriptService } from '../../services/transcript/transcript.service';
 
 export default function SettingsPage() {
-  const { user, checkAuth, logout } = useAuth();
-  const [isRefreshing, setIsRefreshing] = useState(false);
+  const { user, logout, checkAuth } = useAuth();
   const navigate = useNavigate();
 
-  // Re-fetch current user data from GET /api/auth/me
-  const handleRefreshUser = async () => {
-    setIsRefreshing(true);
-    try {
-      await checkAuth();
-      toast.success('Account data refreshed');
-    } catch {
-      toast.error('Failed to sync session data');
-    } finally {
-      setIsRefreshing(false);
-    }
-  };
+  const [transcriptCount, setTranscriptCount] = useState(0);
+  const [cancelModalOpen, setCancelModalOpen] = useState(false);
+  const [isCancelling, setIsCancelling] = useState(false);
 
-  const handleSignOut = async () => {
-    try {
-      await logout();
-      toast.success('Signed out successfully');
-      navigate('/login');
-    } catch {
-      toast.error('Error signing out');
-    }
-  };
-
-  // Format joined date
-  const joinedDate = user?.createdAt
-    ? new Date(user.createdAt).toLocaleDateString('en-US', {
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric',
+  // Fetch real transcript count
+  useEffect(() => {
+    transcriptService.getTranscriptHistory()
+      .then((data) => {
+        const list = Array.isArray(data) ? data : data.transcripts || data.data || [];
+        setTranscriptCount(list.length);
       })
-    : 'Active Member';
+      .catch(() => setTranscriptCount(0));
+  }, []);
+
+  const handleLogout = async () => {
+    await logout();
+    navigate('/login');
+  };
+
+  // REAL CANCEL SUBSCRIPTION TRIGGER
+
+
+  const planKey = user?.subscription?.plan || 'free';
+  const isPaidUser = planKey === 'pro_monthly' || planKey === 'pro_yearly'|| planKey === 'payg';
+  const isCancelled = user?.subscription?.status === 'cancelled';
+
+  const memberSince = user?.createdAt
+    ? new Date(user.createdAt).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
+    : 'Recent';
 
   return (
-    <div className="w-full max-w-[800px] mx-auto px-6 py-10 selection:bg-white selection:text-zinc-950 font-sans">
+    <div className="w-full max-w-[1040px] mx-auto px-6 py-10 font-sans selection:bg-cta selection:text-cta-text text-left select-none">
       
-      {/* Top Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
-        <div>
-          <h1 className="text-[28px] font-bold tracking-tight text-white">Account Settings</h1>
-          <p className="text-[14px] text-zinc-400 mt-1">
-            Manage your personal profile, credentials, and session security
-          </p>
+      {/* 1. TOP BREADCRUMB & HEADER */}
+      <div className="mb-8">
+        <div className="flex items-center space-x-2 text-[12px] font-mono text-ink-muted mb-1.5">
+          <span>Studio</span>
+          <span>&rsaquo;</span>
+          <span className="text-ink">Account &amp; Settings</span>
         </div>
-
-        <button
-          onClick={handleRefreshUser}
-          disabled={isRefreshing}
-          className="h-9 px-3.5 rounded-xl border border-zinc-800 hover:border-zinc-700 bg-[#121215] text-zinc-300 hover:text-white text-[12px] font-medium transition-all flex items-center space-x-2 cursor-pointer self-start sm:self-auto disabled:opacity-50"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
-          <span>Sync Session</span>
-        </button>
+        <h1 className="text-[32px] font-bold tracking-tight text-ink">Account Settings</h1>
+        <p className="text-[14px] text-ink-muted mt-1">
+          Manage your personal details, subscription plan, and transcription quota.
+        </p>
       </div>
 
-      <div className="space-y-6">
+      <div className="space-y-8">
         
-        {/* Profile Card */}
-        <div className="bg-[#121215] border border-zinc-800/80 rounded-2xl p-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-zinc-800/60">
-            <div className="flex items-center space-x-4">
-              {/* User Avatar Initial */}
-              <div className="h-14 w-14 rounded-2xl bg-[#18181b] border border-zinc-700/80 flex items-center justify-center text-[20px] font-bold text-white uppercase shadow-inner">
-                {user?.fullName?.charAt(0) || user?.email?.charAt(0) || 'U'}
-              </div>
+        {/* ========================================================================= */}
+        {/* SECTION 1: USER PROFILE & STATS                                           */}
+        {/* ========================================================================= */}
+        <section className="rounded-3xl bg-surface border border-line p-7 sm:p-8 shadow-sm">
+          <h2 className="text-[16px] font-semibold text-ink mb-6">Profile Information</h2>
 
-              <div>
-                <div className="flex items-center space-x-2.5">
-                  <h2 className="text-[17px] font-bold text-white">
-                    {user?.fullName || 'Authenticated User'}
-                  </h2>
-                  <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-950/40 border border-emerald-800/40 text-emerald-400">
-                    <CheckCircle2 className="h-3 w-3" />
-                    <span>Active</span>
-                  </span>
-                </div>
-                <p className="text-[13px] text-zinc-400 font-mono mt-0.5">{user?.email}</p>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6 pb-6 border-b border-line">
+            <div className="flex items-center space-x-4">
+              <div className="h-16 w-16 rounded-2xl bg-cta text-cta-text flex items-center justify-center text-[22px] font-bold uppercase shadow-sm shrink-0">
+                {(user?.fullName || user?.email || 'U').charAt(0)}
+              </div>
+              <div className="overflow-hidden">
+                <p className="text-[18px] font-bold text-ink truncate">{user?.fullName || 'User Account'}</p>
+                <p className="text-[13px] text-ink-muted font-mono truncate mt-0.5">{user?.email}</p>
               </div>
             </div>
+
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="h-10 px-5 rounded-full border border-red-500/20 bg-red-500/10 text-red-500 hover:bg-red-500/20 text-[13px] font-medium transition-colors flex items-center space-x-2 cursor-pointer self-start sm:self-auto"
+            >
+              <SignOut size={16} weight="bold" />
+              <span>Log out</span>
+            </button>
           </div>
 
-          {/* User Details Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-6">
-            <div className="bg-[#18181b]/50 border border-zinc-800/50 rounded-xl p-4">
-              <div className="flex items-center space-x-2 text-[12px] text-zinc-400 mb-1">
-                <User className="h-3.5 w-3.5" />
-                <span>Full Name</span>
+            <div className="p-4 rounded-2xl bg-elevated border border-line">
+              <div className="flex items-center space-x-2 text-[12px] font-mono text-ink-muted mb-1">
+                <FileAudio size={15} weight="duotone" className="text-blue-500" />
+                <span>Total Transcripts Created</span>
               </div>
-              <p className="text-[14px] font-medium text-white">{user?.fullName || 'Not specified'}</p>
+              <p className="text-[22px] font-bold text-ink tracking-tight font-mono">{transcriptCount}</p>
             </div>
 
-            <div className="bg-[#18181b]/50 border border-zinc-800/50 rounded-xl p-4">
-              <div className="flex items-center space-x-2 text-[12px] text-zinc-400 mb-1">
-                <Mail className="h-3.5 w-3.5" />
-                <span>Registered Email</span>
-              </div>
-              <p className="text-[14px] font-medium text-white truncate">{user?.email}</p>
-            </div>
-
-            <div className="bg-[#18181b]/50 border border-zinc-800/50 rounded-xl p-4">
-              <div className="flex items-center space-x-2 text-[12px] text-zinc-400 mb-1">
-                <Clock className="h-3.5 w-3.5" />
+            <div className="p-4 rounded-2xl bg-elevated border border-line">
+              <div className="flex items-center space-x-2 text-[12px] font-mono text-ink-muted mb-1">
+                <CalendarBlank size={15} weight="duotone" className="text-emerald-500" />
                 <span>Member Since</span>
               </div>
-              <p className="text-[14px] font-medium text-white">{joinedDate}</p>
+              <p className="text-[16px] font-semibold text-ink mt-1">{memberSince}</p>
             </div>
+          </div>
+        </section>
 
-            <div className="bg-[#18181b]/50 border border-zinc-800/50 rounded-xl p-4">
-              <div className="flex items-center space-x-2 text-[12px] text-zinc-400 mb-1">
-                <Cpu className="h-3.5 w-3.5" />
-                <span>Engine Access</span>
+        {/* ========================================================================= */}
+        {/* SECTION 2: LIVE QUOTA & SUBSCRIPTION DETAILS                              */}
+        {/* ========================================================================= */}
+        <section className="rounded-3xl bg-surface border border-line p-7 sm:p-8 shadow-sm space-y-6">
+          <div className="flex items-center justify-between">
+            <h2 className="text-[16px] font-semibold text-ink">Subscription &amp; Quota</h2>
+            <Link
+              to="/dashboard/pricing"
+              className="text-[13px] font-medium text-blue-500 hover:underline flex items-center space-x-1"
+            >
+              <span>View all plans</span>
+              <ArrowRight size={13} weight="bold" />
+            </Link>
+          </div>
+
+          {/* Plan Card */}
+          <div className="p-6 rounded-2xl bg-ink/[0.04] border border-line space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <div className="flex items-center space-x-2.5">
+                  <span className="text-[18px] font-bold text-ink capitalize">
+                    {planKey.replace('_', ' ')} Plan
+                  </span>
+                  
+                  {isCancelled ? (
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase bg-amber-500/10 text-amber-500 border border-amber-500/20">
+                      Cancelled (Active until cycle end)
+                    </span>
+                  ) : isPaidUser ? (
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
+                      Active Pro
+                    </span>
+                  ) : (
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase bg-ink/[0.08] text-ink-muted border border-line">
+                      Free Tier
+                    </span>
+                  )}
+                </div>
+
+                <p className="text-[13px] text-ink-muted mt-1 font-mono">
+                  Gateway: {user?.subscription?.provider ? user.subscription.provider.toUpperCase() : 'Free (Local)'}
+                </p>
               </div>
-              <p className="text-[14px] font-medium text-white">Full AI Transcription Access</p>
+
+              {/* Upgrade or Switch */}
+              <Link
+                to="/dashboard/pricing"
+                className="h-10 px-5 rounded-full bg-cta text-cta-text hover:opacity-90 text-[13px] font-semibold transition-all inline-flex items-center justify-center space-x-2 shadow-sm self-start sm:self-auto"
+              >
+                <Sparkle size={15} weight="fill" />
+                <span>{isPaidUser ? 'Switch Plan' : 'Upgrade to Pro'}</span>
+              </Link>
+            </div>
+
+            {/* Live Minutes Quota Bar */}
+            <div className="pt-4 border-t border-line space-y-2">
+              <div className="flex items-center justify-between text-[13px] font-mono">
+                <span className="text-ink-muted">Available Minutes Balance</span>
+                <span className="text-ink font-bold text-[16px]">
+                  {user?.credits?.remainingMinutes ?? 0}m left
+                </span>
+              </div>
+              
+              <div className="w-full h-2 bg-elevated rounded-full overflow-hidden border border-line">
+                <div
+                  className="h-full bg-emerald-500 transition-all duration-300"
+                  style={{
+                    width: `${Math.min(100, ((user?.credits?.remainingMinutes || 0) / (user?.credits?.totalMinutes || 600)) * 100)}%`,
+                  }}
+                />
+              </div>
+
+              <p className="text-[11px] font-mono text-ink-subtle">
+                Total Allocated: {user?.credits?.totalMinutes || 30} mins • Used: {user?.credits?.usedMinutes || 0} mins
+              </p>
             </div>
           </div>
-        </div>
-
-        {/* Security & Authentication Protocol Card */}
-        <div className="bg-[#121215] border border-zinc-800/80 rounded-2xl p-6">
-          <div className="flex items-center space-x-3 mb-4">
-            <div className="h-9 w-9 rounded-xl bg-[#18181b] border border-zinc-800 flex items-center justify-center text-blue-400">
-              <ShieldCheck className="h-5 w-5" />
-            </div>
-            <div>
-              <h3 className="text-[15px] font-semibold text-white">Session Security</h3>
-              <p className="text-[12px] text-zinc-400">Current authentication protocol</p>
-            </div>
-          </div>
-
-          <div className="space-y-3 text-[13px] text-zinc-300">
-            <div className="flex items-center justify-between py-2.5 border-b border-zinc-800/50">
-              <span className="text-zinc-400">Cookie Protocol</span>
-              <span className="font-mono text-[12px] text-emerald-400 bg-emerald-950/30 px-2 py-0.5 rounded border border-emerald-900/30">
-                HTTP-Only (Strict)
-              </span>
-            </div>
-
-            <div className="flex items-center justify-between py-2.5 border-b border-zinc-800/50">
-              <span className="text-zinc-400">Client Token Storage</span>
-              <span className="font-mono text-[12px] text-zinc-400">
-                Disabled (Protected against XSS)
-              </span>
-            </div>
-
-            <div className="flex items-center justify-between py-2.5">
-              <span className="text-zinc-400">Refresh Token Rotation</span>
-              <span className="font-mono text-[12px] text-emerald-400">
-                Enabled via /api/auth/refresh
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Sign Out Card */}
-        <div className="bg-[#121215] border border-zinc-800/80 rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h3 className="text-[15px] font-semibold text-white">Session Termination</h3>
-            <p className="text-[12px] text-zinc-400 mt-0.5">
-              Securely invalidate your session cookies across this browser.
-            </p>
-          </div>
-
-          <button
-            onClick={handleSignOut}
-            className="h-10 px-5 rounded-full border border-red-900/40 hover:border-red-800/80 bg-red-950/20 hover:bg-red-950/40 text-red-400 text-[13px] font-medium transition-all flex items-center justify-center space-x-2 cursor-pointer self-start sm:self-auto shrink-0"
-          >
-            <LogOut className="h-4 w-4" />
-            <span>Sign Out</span>
-          </button>
-        </div>
+        </section>
 
       </div>
     </div>

@@ -20,7 +20,7 @@ class EmailService {
     const html = getOtpEmailHtml({ otp, fullName });
     return await this.provider.sendEmail({
       to: toEmail,
-      subject: `${otp} is your verification code - Audio Intel`,
+      subject: `${otp} is your verification code - Trancira`,
       html,
     });
   }

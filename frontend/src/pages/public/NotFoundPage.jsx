@@ -40,7 +40,7 @@ export default function NotFoundPage() {
       </main>
 
       <footer className="border-t border-zinc-800/80 py-6 text-center text-[12px] font-mono text-zinc-600">
-        Audio Intel Studio Platform
+        Trancira Studio Platform
       </footer>
     </div>
   );

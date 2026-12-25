@@ -7,14 +7,13 @@ import util from 'util';
 
 const execFileAsync = util.promisify(execFile);
 
-// Helper: Probes audio duration in seconds using FFmpeg banner output
+// Helper: Probes audio duration in seconds
 async function getAudioDuration(filePath) {
   const ffmpegPath = process.env.FFMPEG_PATH || 'ffmpeg';
   try {
     const { stderr } = await execFileAsync(ffmpegPath, ['-i', filePath], { timeout: 15000 });
     return parseDurationFromStderr(stderr);
   } catch (err) {
-    // FFmpeg outputs info to stderr and exits with 1 when no output file is provided
     if (err.stderr) {
       return parseDurationFromStderr(err.stderr);
     }
@@ -34,13 +33,13 @@ function parseDurationFromStderr(stderr) {
 }
 
 /**
- * Checks file size and splits into 10-minute chunks with 10s overlap if > 24MB
+ * Splits large audio into lightweight 10-minute 64kbps MP3 chunks (~4.5MB each)
  */
 export async function chunkAudioIfNeeded(audioPath) {
   const stats = fs.statSync(audioPath);
-  const MAX_CHUNK_BYTES = 24 * 1024 * 1024; // 24 MB safe threshold (Groq limit is 25MB)
+  const MAX_CHUNK_BYTES = 24 * 1024 * 1024; // 24 MB safe threshold
 
-  // CASE 1: File is <= 24MB -> No chunking needed!
+  // Case 1: <= 24MB (Direct single chunk)
   if (stats.size <= MAX_CHUNK_BYTES) {
     const duration = await getAudioDuration(audioPath);
     return {
@@ -49,7 +48,7 @@ export async function chunkAudioIfNeeded(audioPath) {
     };
   }
 
-  // CASE 2: File is > 24MB -> Split into 10-minute chunks with 10s overlap
+  // Case 2: > 24MB (Chunking required)
   console.log(`📦 File size is ${(stats.size / (1024 * 1024)).toFixed(2)} MB (>24MB). Starting intelligent chunking...`);
   
   const ffmpegPath = process.env.FFMPEG_PATH || 'ffmpeg';
@@ -57,7 +56,7 @@ export async function chunkAudioIfNeeded(audioPath) {
   const totalDuration = await getAudioDuration(audioPath);
 
   const CHUNK_WINDOW = 600; // 10 minutes (600 seconds)
-  const OVERLAP_WINDOW = 10; // 10 seconds overlap to prevent cutting words mid-sentence
+  const OVERLAP_WINDOW = 10; // 10 seconds overlap
   const chunks = [];
 
   let start = 0;
@@ -65,31 +64,38 @@ export async function chunkAudioIfNeeded(audioPath) {
 
   while (start < totalDuration) {
     const chunkDuration = Math.min(CHUNK_WINDOW, totalDuration - start);
-    const chunkPath = path.join(uploadDir, `chunk-${Date.now()}-${chunkIndex}.wav`);
+    // FIX 1: Chunks are saved as lightweight .mp3 (NOT uncompressed .wav!)
+    const chunkPath = path.join(uploadDir, `chunk-${Date.now()}-${chunkIndex}.mp3`);
 
-    // High-speed stream copy without re-encoding (-c copy)
+    // FIX 2: Re-encode to 16kHz Mono 64k MP3 (Creates tiny ~4.5MB files, zero ENOENT!)
     await execFileAsync(ffmpegPath, [
       '-y',
       '-ss', start.toString(),
       '-t', chunkDuration.toString(),
       '-i', audioPath,
-      '-c', 'copy',
+      '-vn',
+      '-ac', '1',
+      '-ar', '16000',
+      '-c:a', 'libmp3lame',
+      '-b:a', '64k',
       chunkPath,
-    ]);
+    ], { timeout: 60000 });
 
-    chunks.push({
-      path: chunkPath,
-      startOffset: start,
-      duration: chunkDuration,
-      index: chunkIndex,
-    });
+    // Ensure file exists and is not empty before adding
+    if (fs.existsSync(chunkPath) && fs.statSync(chunkPath).size > 1000) {
+      chunks.push({
+        path: chunkPath,
+        startOffset: start,
+        duration: chunkDuration,
+        index: chunkIndex,
+      });
+    }
 
     chunkIndex++;
-    // Advance with 10-second overlap
     start += CHUNK_WINDOW - OVERLAP_WINDOW;
   }
 
-  console.log(`🧩 Successfully split audio into ${chunks.length} overlapping chunks.`);
+  console.log(`🧩 Successfully created ${chunks.length} clean MP3 chunks.`);
   return {
     isChunked: true,
     chunks,
