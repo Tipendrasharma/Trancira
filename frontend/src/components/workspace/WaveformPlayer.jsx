@@ -1,7 +1,7 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { ArrowClockwise, ArrowCounterClockwise, Pause, Play } from '@phosphor-icons/react';
 
-import { formatClock, formatTimecode } from '../../utils/transcript';
+import { formatClock, formatTimecode } from '../../utils/Transcript';
 
 const PEAKS_PER_SEC = 10; // waveform resolution
 const WINDOW_SECONDS = 30; // how much audio is visible at once, centred on the playhead
