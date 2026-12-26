@@ -25,7 +25,7 @@ import {
   formatTimecode,
   getYouTubeId,
   reflowSegments,
-} from '../../utils/transcript';
+} from '../../utils/Transcript';
 import { truncateFileName } from '../../utils/formatFileName';
 
 const EXPORT_FORMATS = [

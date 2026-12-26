@@ -1,6 +1,6 @@
 // File: frontend/src/utils/dashboardStats.js
 
-import { countWords } from './transcript';
+import { countWords } from './Transcript';
 import { classifySource } from './transcriptMeta';
 
 export const SOURCE_LABELS = {

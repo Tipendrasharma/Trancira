@@ -3,7 +3,7 @@ import toast from 'react-hot-toast';
 import { ArrowUpRight, Copy, Sparkle } from '@phosphor-icons/react';
 
 import { ChatGPTIcon, ClaudeIcon, PerplexityIcon } from '../ui/BrandIcons';
-import { countWords, formatTimecode } from '../../utils/transcript';
+import { countWords, formatTimecode } from '../../utils/Transcript';
 
 const TASKS = [
   {
