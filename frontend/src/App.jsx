@@ -30,7 +30,7 @@ import DashboardPricing from './pages/dashboard/DashboardPricing';
 import DashboardOverview from './pages/dashboard/DashboardOverview';
 import SettingsPage from './pages/settings/SettingsPage';
 
-const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
+const GOOGLE_CLIENT_ID = import.meta.env.GOOGLE_CLIENT_ID || '';
 
 // Toasts read the same CSS variables as the rest of the app, so they follow the theme instantly.
 const toastOptions = {
@@ -51,7 +51,7 @@ export default function App() {
     const wakeUpBackend = async () => {
       try {
         // Aapka backend URL (vite env se ya direct fallback)
-        const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+        const apiUrl = import.meta.env.API_BASE_URL || 'http://localhost:5000/api';
         const baseUrl = apiUrl.replace(/\/api\/?$/, ''); // '/api' hata kar base URL banayega
 
         // Background me silent ping (User ko koi error ya loader nahi dikhega)
