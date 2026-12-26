@@ -32,7 +32,7 @@ export const verifyGoogleTokenOrCode = async ({ credential, code }) => {
   try {
     ticket = await client.verifyIdToken({
       idToken,
-      audience: process.env.GOOGLE_CLIENT_ID,
+      audience: process.env.VITE_GOOGLE_CLIENT_ID,
     });
   } catch (err) {
     throw new ApiError(401, `Google identity verification failed: ${err.message}`);

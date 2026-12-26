@@ -30,7 +30,7 @@ import DashboardPricing from './pages/dashboard/DashboardPricing';
 import DashboardOverview from './pages/dashboard/DashboardOverview';
 import SettingsPage from './pages/settings/SettingsPage';
 
-const GOOGLE_CLIENT_ID = import.meta.env.GOOGLE_CLIENT_ID || '';
+const VITE_GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
 
 // Toasts read the same CSS variables as the rest of the app, so they follow the theme instantly.
 const toastOptions = {
@@ -70,7 +70,7 @@ export default function App() {
   }, []); // [] = sirf pehli baar website open hone par chalega
 
   return (
-    <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>
+    <GoogleOAuthProvider clientId={VITE_GOOGLE_CLIENT_ID}>
       <ThemeProvider>
         <AuthProvider>
           <Toaster position="top-right" toastOptions={toastOptions} />
