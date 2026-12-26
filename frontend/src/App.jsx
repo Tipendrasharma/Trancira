@@ -2,6 +2,7 @@ import { Routes, Route } from 'react-router-dom';
 import { GoogleOAuthProvider } from '@react-oauth/google';
 import { Toaster } from 'react-hot-toast';
 import ProtectedRoute from './routes/ProtectedRoute';
+import { useEffect } from 'react';
 
 // Context Providers
 import { AuthProvider } from './contexts/AuthContext';
@@ -46,6 +47,28 @@ const toastOptions = {
 };
 
 export default function App() {
+  useEffect(() => {
+    const wakeUpBackend = async () => {
+      try {
+        // Aapka backend URL (vite env se ya direct fallback)
+        const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+        const baseUrl = apiUrl.replace(/\/api\/?$/, ''); // '/api' hata kar base URL banayega
+
+        // Background me silent ping (User ko koi error ya loader nahi dikhega)
+        await fetch(`${baseUrl}/health`, { 
+          method: 'GET',
+          headers: { 'Cache-Control': 'no-cache' }
+        });
+        console.log('[Trancira] Backend warm-up ping sent successfully');
+      } catch (e) {
+        // Agar Render cold start me 30-40s le raha hai, tab bhi frontend crash nahi hoga
+        console.log('[Trancira] Backend is spinning up in background...');
+      }
+    };
+
+    wakeUpBackend();
+  }, []); // [] = sirf pehli baar website open hone par chalega
+
   return (
     <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>
       <ThemeProvider>

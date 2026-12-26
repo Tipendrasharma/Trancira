@@ -42,8 +42,15 @@ app.use(cookieParser());
 app.use("/api", globalApiLimiter);
 
 // Health check endpoint (AWS / Uptime monitors ke liye)
+// File: backend/src/app.js (Line 40 ke aas-paas)
+
+// Health check endpoint (Dono /health aur /api/health ko support karega)
 app.get("/health", (req, res) => {
-  res.status(200).json({ status: "healthy", timestamp: new Date() });
+  res.status(200).json({
+    status: "ok",
+    uptime: process.uptime(),
+    timestamp: new Date().toISOString(),
+  });
 });
 
 // =========================================================================
