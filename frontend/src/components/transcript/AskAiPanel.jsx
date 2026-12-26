@@ -2,7 +2,7 @@ import { useId, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { ArrowUpRight, Copy, Sparkle } from '@phosphor-icons/react';
 
-import { ChatGPTIcon, ClaudeIcon, PerplexityIcon } from '../ui/BrandIcons';
+import { ChatGPTIcon, ClaudeIcon, PerplexityIcon } from '../ui/brandicons';
 import { countWords, formatTimecode } from '../../utils/Transcript';
 
 const TASKS = [
