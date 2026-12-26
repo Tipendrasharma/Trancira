@@ -22,7 +22,7 @@ import { transcriptService } from '../../services/transcript/transcript.service'
 import DeleteModal from '../../components/transcript/DeleteModal';
 import MediaPlayer from '../../components/workspace/MediaPlayer';
 import { notifyTranscriptsChanged } from '../../utils/liveEvents';
-import { formatTimecode, getYouTubeId, findActiveIndex } from '../../utils/transcript';
+import { formatTimecode, getYouTubeId, findActiveIndex } from '../../utils/Transcript';
 
 const EXPORT_FORMATS = [
   { id: 'srt', label: '.srt subtitles' },
