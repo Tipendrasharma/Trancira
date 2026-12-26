@@ -5,7 +5,7 @@ from faster_whisper import WhisperModel
 print("Loading Whisper model...", file=sys.stderr)
 
 model = WhisperModel(
-    "small",          # baad me env se karenge
+    "tiny",          # baad me env se karenge
     device="cpu",
     compute_type="int8"
 )

@@ -4,6 +4,7 @@ import { execFile } from "child_process";
 import path from "path";
 import fs from "fs";
 import util from "util";
+import { ffmpegPath, ytDlpPath } from "../config/binaries.js";
 
 const execFileAsync = util.promisify(execFile);
 
@@ -13,7 +14,7 @@ const execFileAsync = util.promisify(execFile);
  */
 export async function downloadMediaAudio(videoUrl) {
   const ytDlpPath = process.env.YTDLP_PATH || "yt-dlp";
-  const ffmpegPath = process.env.FFMPEG_PATH || "ffmpeg";
+
   const uploadDir = path.resolve("uploads");
 
   if (!fs.existsSync(uploadDir)) {

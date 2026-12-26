@@ -4,6 +4,7 @@ import util from "util";
 import fs from "fs/promises";
 import ffprobe from "ffprobe";
 import ffprobeStatic from "ffprobe-static";
+import { ffmpegPath, ytDlpPath } from "../config/binaries.js"; // (path adjust kar lein)
 
 const execFileAsync = util.promisify(execFile);
 
@@ -39,7 +40,6 @@ if (alreadyOptimized) {
   // Already audio → Skip FFmpeg completely
 
 
-  const ffmpegPath = process.env.FFMPEG_PATH || "ffmpeg";
 
 const outputPath = path.join(
     path.dirname(inputPath),

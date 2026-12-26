@@ -4,12 +4,12 @@ import { execFile } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import util from 'util';
+import { ffmpegPath, ytDlpPath } from "../config/binaries.js"; // (path adjust kar lein)
 
 const execFileAsync = util.promisify(execFile);
 
 // Helper: Probes audio duration in seconds
 async function getAudioDuration(filePath) {
-  const ffmpegPath = process.env.FFMPEG_PATH || 'ffmpeg';
   try {
     const { stderr } = await execFileAsync(ffmpegPath, ['-i', filePath], { timeout: 15000 });
     return parseDurationFromStderr(stderr);
@@ -51,7 +51,6 @@ export async function chunkAudioIfNeeded(audioPath) {
   // Case 2: > 24MB (Chunking required)
   console.log(`📦 File size is ${(stats.size / (1024 * 1024)).toFixed(2)} MB (>24MB). Starting intelligent chunking...`);
   
-  const ffmpegPath = process.env.FFMPEG_PATH || 'ffmpeg';
   const uploadDir = path.dirname(audioPath);
   const totalDuration = await getAudioDuration(audioPath);
 

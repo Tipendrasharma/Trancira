@@ -1,5 +1,6 @@
 import { spawn } from "child_process";
 import path from "path";
+import { ffmpegPath, ytDlpPath } from "../config/binaries.js"; // (path adjust kar lein)
 
 async function extractAudioFromVideo(videoPath) {
   return new Promise((resolve, reject) => {
@@ -8,7 +9,7 @@ async function extractAudioFromVideo(videoPath) {
   `${path.parse(videoPath).name}.wav`
 );
 
-const ffmpeg = spawn(process.env.FFMPEG_PATH, [
+const ffmpeg = spawn(ffmpegPath, [
   "-i",
   videoPath,
 

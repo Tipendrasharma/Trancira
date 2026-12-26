@@ -9,13 +9,13 @@ import { chunkAudioIfNeeded } from "../utils/audioChunker.js";
 import { mergeChunkTranscripts } from "../utils/transcriptMerge.js";
 import { cleanupFiles } from "./cleanup.service.js";
 import pLimit from "p-limit";
+import { ffmpegPath, ytDlpPath } from "../config/binaries.js"; // (path adjust kar lein)
 
 const execFileAsync = util.promisify(execFile);
 const MAX_DIRECT_SIZE = 24 * 1024 * 1024; // 24MB Groq limit
 
 // Fast Audio Extractor to 64k Mono MP3 (40 mins video becomes just ~18MB!)
 async function extractLightweightAudio(inputPath) {
-  const ffmpegPath = process.env.FFMPEG_PATH || "ffmpeg";
   const uploadDir = path.dirname(inputPath);
   const outputPath = path.join(uploadDir, `fast-audio-${Date.now()}-${Math.round(Math.random() * 1e6)}.mp3`);
 
