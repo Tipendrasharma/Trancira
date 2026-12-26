@@ -19,7 +19,11 @@ const app = express();
 // =========================================================================
 // 1. ENTERPRISE SECURITY & HEADERS
 // =========================================================================
-app.use(helmet()); // 14+ secure HTTP headers (XSS, Clickjacking, MIME protection)
+app.use(
+  helmet({
+    crossOriginOpenerPolicy: { policy: "same-origin-allow-popups" }, // 👈 Google OAuth popup ko allow karega
+  })
+);
 
 app.use(
   cors({
