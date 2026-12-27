@@ -4,12 +4,13 @@ import { execFile } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import util from 'util';
+import { ytDlpPath } from '../config/binaries.js'; 
 
 
 const execFileAsync = util.promisify(execFile);
 
 const CONFIG = {
-  YTDLP_PATH: process.env.YTDLP_PATH || 'yt-dlp',
+   YTDLP_PATH: ytDlpPath,
   YTDLP_COOKIES: process.env.YTDLP_COOKIES || '', // optional: cookies.txt ka path (429 / bot-check me madad karta hai)
   TEMP_DIR: path.resolve('uploads'),
   META_TIMEOUT_MS: 25000,

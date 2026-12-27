@@ -4,16 +4,12 @@ import { execFile } from "child_process";
 import path from "path";
 import fs from "fs";
 import util from "util";
-import { ffmpegPath, ytDlpPath } from "../config/binaries.js";
+import { ffmpegPath, ytDlpPath } from "../config/binaries.js"; // 👈 Upar import already hai
 
 const execFileAsync = util.promisify(execFile);
 
-/**
- * Downloads ONLY high-bitrate audio from YouTube/Social video URLs
- * Emulates mobile clients (Android/iOS) to bypass "Sign in to confirm you're not a bot"
- */
 export async function downloadMediaAudio(videoUrl) {
-  const ytDlpPath = process.env.YTDLP_PATH || "yt-dlp";
+  // ❌ YAHAN JO 'const ytDlpPath = ...' THA, US LINE KO HATA DIYA!
 
   const uploadDir = path.resolve("uploads");
 
@@ -28,32 +24,26 @@ export async function downloadMediaAudio(videoUrl) {
     `📥 [YT-DLP] Downloading audio stream for: ${videoUrl.slice(0, 50)}...`
   );
 
-  // ANTI-BOT BYPASS ARGS (Bypasses YouTube bot verification)
-const args = [
-  "--ffmpeg-location",
-  ffmpegPath,
-
-  "-f",
-  "bestaudio[ext=m4a]/bestaudio/best",
-
-  "--audio-quality",
-  "0",
-
-  "--no-playlist",
-  "--no-warnings",
-
-  "--user-agent",
-  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
-
-  "-o",
-  outputTemplate,
-
-  videoUrl,
-];
+  const args = [
+    "--ffmpeg-location",
+    ffmpegPath,
+    "-f",
+    "bestaudio[ext=m4a]/bestaudio/best",
+    "--audio-quality",
+    "0",
+    "--no-playlist",
+    "--no-warnings",
+    "--user-agent",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+    "-o",
+    outputTemplate,
+    videoUrl,
+  ];
 
   try {
+    // 👇 Ab ye seedha upar wale binaries.js ke path ko use karega!
     await execFileAsync(ytDlpPath, args, {
-      timeout: 180000, // 3 minutes timeout
+      timeout: 180000,
     });
 
     const files = fs.readdirSync(uploadDir);
