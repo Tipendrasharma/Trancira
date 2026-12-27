@@ -15,7 +15,7 @@ const CONFIG = {
   TEMP_DIR: path.resolve('uploads'),
   META_TIMEOUT_MS: 25000,
   SUB_TIMEOUT_MS: 30000,
- PLAYER_CLIENTS: 'mweb,tv_embedded',
+PLAYER_CLIENTS: 'web',
 
   // Kaun si spoken languages ke captions free me use karne hain. '*' = koi bhi language.
   ALLOWED_LANGS: (process.env.CAPTION_ALLOWED_LANGS || 'hi,en').split(',').map((s) => s.trim().toLowerCase()),
@@ -232,22 +232,17 @@ function errorSummary(err) {
 function commonArgs(withClients) {
   const args = ['--no-playlist', '--no-warnings'];
   
-  if (CONFIG.YTDLP_COOKIES && fs.existsSync(CONFIG.YTDLP_COOKIES)) {
+  const rawCookie = process.env.YTDLP_COOKIES || './cookies.txt';
+  if (fs.existsSync(rawCookie)) {
     const writableCookie = path.join(CONFIG.TEMP_DIR, 'caption_cookies.txt');
     try {
       if (!fs.existsSync(writableCookie)) {
-        fs.copyFileSync(CONFIG.YTDLP_COOKIES, writableCookie);
+        fs.copyFileSync(rawCookie, writableCookie);
       }
       args.push('--cookies', writableCookie);
-    } catch (_) {
-      args.push('--cookies', CONFIG.YTDLP_COOKIES);
-    }
+    } catch (_) {}
   }
 
-  // 👇 Clean TV & Mobile extractor
-  if (withClients) {
-    args.push('--extractor-args', `youtube:player_client=${CONFIG.PLAYER_CLIENTS}`);
-  }
   return args;
 }
 // STEP 1: metadata (language, duration, saare caption tracks + unke URLs)

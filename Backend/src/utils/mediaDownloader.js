@@ -39,14 +39,17 @@ export async function downloadMediaAudio(videoUrl) {
 
   console.log(`📥 [YT-DLP] Downloading audio stream for: ${videoUrl.slice(0, 50)}...`);
 
-  // 2. Mobile Native Client (No spoofed desktop user agents)
+ // File: backend/src/utils/mediaDownloader.js
+
+  // Natural Web Args (Desktop Chrome cookies ke sath 100% match karta hai)
   const args = [
     "--ffmpeg-location", ffmpegPath,
     "-f", "ba/ba*",
     "--audio-quality", "0",
     "--no-playlist",
     "--no-warnings",
-    "--extractor-args", "youtube:player_client=android", // Pure Android API
+    // Clean user-agent matching Chrome cookie
+    "--user-agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
     "-o", outputTemplate,
   ];
 
