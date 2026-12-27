@@ -26,10 +26,43 @@ app.use(
   })
 );
 
+// File: backend/src/app.js
+
+// 1. Whitelisted Origins list
+const allowedOrigins = [
+  "https://trancira.vercel.app",
+  "http://localhost:5173",
+  process.env.FRONTEND_URL,
+].filter(Boolean);
+
+// 2. Bulletproof CORS setup
 app.use(
   cors({
-    origin: process.env.FRONTEND_URL || "http://localhost:5173",
-    credentials: true, // HTTP-Only cookies support
+    origin: (origin, callback) => {
+      // Postman ya bina origin wali internal requests allow karein
+      if (!origin) return callback(null, true);
+
+      // Trailing slash (/) safe matching
+      const cleanOrigin = origin.replace(/\/$/, "");
+      const isAllowed = allowedOrigins.some(
+        (url) => url.replace(/\/$/, "") === cleanOrigin
+      );
+
+      if (isAllowed) {
+        return callback(null, true);
+      } else {
+        console.error(`[CORS Blocked] Origin not allowed: ${origin}`);
+        return callback(new Error("Not allowed by CORS"));
+      }
+    },
+    credentials: true, // HTTP-Only Cookies ke liye compulsory
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: [
+      "Content-Type",
+      "Authorization",
+      "X-Requested-With",
+      "Accept",
+    ],
   })
 );
 
