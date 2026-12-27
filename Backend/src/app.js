@@ -15,6 +15,7 @@ import { rawBodySaver } from "./middleware/rawBody.middleware.js";
 import dashboardRouter from "./routes/dashboard.routes.js";
 
 const app = express();
+app.set("trust proxy", 1);
 
 // =========================================================================
 // 1. ENTERPRISE SECURITY & HEADERS

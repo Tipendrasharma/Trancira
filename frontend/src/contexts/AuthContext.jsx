@@ -30,22 +30,20 @@ export const AuthProvider = ({ children }) => {
   }, [checkAuth]);
 
   // 1. Manual Email/Password Login
-  const login = async (credentials) => {
-    const data = await authService.login(credentials);
-    const verifiedUser = data.user || data.data?.user || data;
-    setUser(verifiedUser);
-     await checkAuth();
-    return data;
-  };
+const login = async (credentials) => {
+  const data = await authService.login(credentials);
+  const verifiedUser = data.user || data.data?.user || data;
+  setUser(verifiedUser);
+  return verifiedUser; // 
+};
 
-  // 2. Google OAuth Login (THE MISSING FUNCTION)
-  const loginWithGoogle = async ({ credential, code }) => {
-    const data = await authService.googleAuth({ credential, code });
-    const verifiedUser = data.user || data.data?.user || data;
-    setUser(verifiedUser);
-     await checkAuth();
-    return verifiedUser;
-  };
+// 2. Google OAuth Login
+const loginWithGoogle = async ({ credential, code }) => {
+  const data = await authService.googleAuth({ credential, code });
+  const verifiedUser = data.user || data.data?.user || data;
+  setUser(verifiedUser);
+  return verifiedUser; 
+};
 
   // 3. Logout (Clears cookies)
   const logout = async () => {

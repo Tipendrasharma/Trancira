@@ -1,6 +1,6 @@
 // File: backend/src/config/cookies.config.js
 
-const isProduction = process.env.NODE_ENV === "production";
+const isProduction = process.env.NODE_ENV === "production"|| Boolean(process.env.RENDER);
 
 // Unified Cookie Options Engine
 export const getCookieOptions = (maxAgeMs) => ({

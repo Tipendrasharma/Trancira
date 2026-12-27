@@ -24,7 +24,7 @@ export default function GoogleAuthButton() {
       await loginWithGoogle({ credential: credentialResponse.credential });
 
       toast.success('Logged in successfully!', { id: 'google-auth' });
-      navigate(from, { replace: true });
+     navigate('/dashboard', { replace: true });
     } catch (err) {
       console.error('❌ Google Auth Error:', err);
       toast.error(
