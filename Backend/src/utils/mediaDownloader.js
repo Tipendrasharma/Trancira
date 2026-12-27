@@ -4,17 +4,28 @@ import { execFile } from "child_process";
 import path from "path";
 import fs from "fs";
 import util from "util";
-import { ffmpegPath, ytDlpPath } from "../config/binaries.js"; // 👈 Upar import already hai
+import { ffmpegPath, ytDlpPath } from "../config/binaries.js";
 
 const execFileAsync = util.promisify(execFile);
 
 export async function downloadMediaAudio(videoUrl) {
-  // ❌ YAHAN JO 'const ytDlpPath = ...' THA, US LINE KO HATA DIYA!
-
   const uploadDir = path.resolve("uploads");
 
   if (!fs.existsSync(uploadDir)) {
     fs.mkdirSync(uploadDir, { recursive: true });
+  }
+
+  // 1. Read-Only Fix: /etc/secrets/cookies.txt ko writable uploads folder me copy karein
+  const rawCookiePath = process.env.YTDLP_COOKIES || "./cookies.txt";
+  let activeCookiePath = null;
+
+  if (fs.existsSync(rawCookiePath)) {
+    activeCookiePath = path.join(uploadDir, "active_cookies.txt");
+    try {
+      fs.copyFileSync(rawCookiePath, activeCookiePath);
+    } catch (_) {
+      activeCookiePath = rawCookiePath;
+    }
   }
 
   const tempFileId = `dl-audio-${Date.now()}-${Math.round(Math.random() * 1e6)}`;
@@ -26,7 +37,6 @@ export async function downloadMediaAudio(videoUrl) {
 
   const args = [
     "--ffmpeg-location", ffmpegPath,
-    "--extractor-args", "youtube:player_client=ios,android",
     "-f", "ba/ba*",
     "--audio-quality", "0",
     "--no-playlist",
@@ -34,18 +44,19 @@ export async function downloadMediaAudio(videoUrl) {
     "-o", outputTemplate,
   ];
 
-  // 👇 YEH 3 LINES ADD KAREIN: Render Cookies check
-  const cookiePath = process.env.YTDLP_COOKIES || "./cookies.txt";
-  if (fs.existsSync(cookiePath)) {
-    args.push("--cookies", cookiePath);
-    console.log(`🍪 [YT-DLP] Using authenticated cookies from: ${cookiePath}`);
+  // 2. Cookie & Player Client Fix:
+  if (activeCookiePath && fs.existsSync(activeCookiePath)) {
+    console.log(`🍪 [YT-DLP] Using writable cookies at: ${activeCookiePath}`);
+    args.push("--cookies", activeCookiePath);
+    // Browser cookies ke sath 'web,mweb' match hota hai
+    args.push("--extractor-args", "youtube:player_client=web,mweb");
+  } else {
+    args.push("--extractor-args", "youtube:player_client=android,ios");
   }
 
   args.push(videoUrl);
 
-
   try {
-    // 👇 Ab ye seedha upar wale binaries.js ke path ko use karega!
     await execFileAsync(ytDlpPath, args, {
       timeout: 180000,
     });

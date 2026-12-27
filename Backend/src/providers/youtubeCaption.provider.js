@@ -10,12 +10,12 @@ import { ytDlpPath } from '../config/binaries.js';
 const execFileAsync = util.promisify(execFile);
 
 const CONFIG = {
-   YTDLP_PATH: ytDlpPath,
-  YTDLP_COOKIES: process.env.YTDLP_COOKIES || '', // optional: cookies.txt ka path (429 / bot-check me madad karta hai)
+  YTDLP_PATH: ytDlpPath,
+  YTDLP_COOKIES: process.env.YTDLP_COOKIES || '',
   TEMP_DIR: path.resolve('uploads'),
   META_TIMEOUT_MS: 25000,
   SUB_TIMEOUT_MS: 30000,
-PLAYER_CLIENTS: process.env.YT_PLAYER_CLIENTS || 'ios,android',
+  PLAYER_CLIENTS: 'web,mweb',
 
   // Kaun si spoken languages ke captions free me use karne hain. '*' = koi bhi language.
   ALLOWED_LANGS: (process.env.CAPTION_ALLOWED_LANGS || 'hi,en').split(',').map((s) => s.trim().toLowerCase()),
@@ -231,11 +231,23 @@ function errorSummary(err) {
 
 function commonArgs(withClients) {
   const args = ['--no-playlist', '--no-warnings'];
-  if (CONFIG.YTDLP_COOKIES) args.push('--cookies', CONFIG.YTDLP_COOKIES);
+  
+  if (CONFIG.YTDLP_COOKIES && fs.existsSync(CONFIG.YTDLP_COOKIES)) {
+    // Read-only crash se bachne ke liye copy karein
+    const writableCookie = path.join(CONFIG.TEMP_DIR, 'caption_cookies.txt');
+    try {
+      if (!fs.existsSync(writableCookie)) {
+        fs.copyFileSync(CONFIG.YTDLP_COOKIES, writableCookie);
+      }
+      args.push('--cookies', writableCookie);
+    } catch (_) {
+      args.push('--cookies', CONFIG.YTDLP_COOKIES);
+    }
+  }
+
   if (withClients) args.push('--extractor-args', `youtube:player_client=${CONFIG.PLAYER_CLIENTS}`);
   return args;
 }
-
 // STEP 1: metadata (language, duration, saare caption tracks + unke URLs)
 async function fetchVideoInfo(videoUrl) {
   let lastErr = null;
