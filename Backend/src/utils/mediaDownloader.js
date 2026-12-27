@@ -15,7 +15,7 @@ export async function downloadMediaAudio(videoUrl) {
     fs.mkdirSync(uploadDir, { recursive: true });
   }
 
-  // 1. Read-Only Fix: /etc/secrets/cookies.txt ko writable uploads folder me copy karein
+  // 1. Cookie Inspection & Diagnostic
   const rawCookiePath = process.env.YTDLP_COOKIES || "./cookies.txt";
   let activeCookiePath = null;
 
@@ -23,38 +23,39 @@ export async function downloadMediaAudio(videoUrl) {
     activeCookiePath = path.join(uploadDir, "active_cookies.txt");
     try {
       fs.copyFileSync(rawCookiePath, activeCookiePath);
-    } catch (_) {
-      activeCookiePath = rawCookiePath;
+      const stat = fs.statSync(activeCookiePath);
+      const firstLine = fs.readFileSync(activeCookiePath, 'utf8').split('\n')[0];
+      console.log(`🔍 [COOKIE CHECK] Size: ${stat.size} bytes | Format Header: "${firstLine.slice(0, 35)}"`);
+    } catch (err) {
+      console.error(`⚠️ [COOKIE COPY ERROR]:`, err.message);
+      activeCookiePath = null;
     }
+  } else {
+    console.log(`⚠️ [COOKIE CHECK] Cookie file not found at: ${rawCookiePath}`);
   }
 
   const tempFileId = `dl-audio-${Date.now()}-${Math.round(Math.random() * 1e6)}`;
   const outputTemplate = path.join(uploadDir, `${tempFileId}.%(ext)s`);
 
-  console.log(
-    `📥 [YT-DLP] Downloading audio stream for: ${videoUrl.slice(0, 50)}...`
-  );
+  console.log(`📥 [YT-DLP] Downloading audio stream for: ${videoUrl.slice(0, 50)}...`);
 
-
+  // 2. Mobile Native Client (No spoofed desktop user agents)
   const args = [
     "--ffmpeg-location", ffmpegPath,
     "-f", "ba/ba*",
     "--audio-quality", "0",
     "--no-playlist",
     "--no-warnings",
-    
-    // 👇 SMART TV & MOBILE WEB CLIENT (0% Bot Challenge & 100% Player extraction):
-    "--extractor-args", "youtube:player_client=mweb,tv_embedded",
-    
+    "--extractor-args", "youtube:player_client=android", // Pure Android API
     "-o", outputTemplate,
   ];
 
-  // Cookies pass karein
   if (activeCookiePath && fs.existsSync(activeCookiePath)) {
     args.push("--cookies", activeCookiePath);
   }
 
   args.push(videoUrl);
+
   try {
     await execFileAsync(ytDlpPath, args, {
       timeout: 180000,
@@ -68,16 +69,10 @@ export async function downloadMediaAudio(videoUrl) {
     }
 
     const downloadedPath = path.join(uploadDir, downloadedFile);
-
-    console.log(
-      `✅ [YT-DLP] Audio stream downloaded successfully: ${downloadedPath}`
-    );
-
+    console.log(`✅ [YT-DLP] Audio downloaded successfully: ${downloadedPath}`);
     return downloadedPath;
   } catch (err) {
     console.error("❌ [YT-DLP Error]:", err.message);
-    throw new Error(
-      `YouTube audio extraction failed: ${err.message?.split("\n")[0] || "Bot challenge triggered"}`
-    );
+    throw new Error(`YouTube extraction failed: ${err.message?.split("\n")[0]}`);
   }
 }
