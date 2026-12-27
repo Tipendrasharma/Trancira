@@ -249,65 +249,112 @@ function commonArgs(withClients) {
 // STEP 1: Direct YouTube Metadata & Subtitle Discovery (0% Bot Block, 1-Second ₹0 Cost)
 
 
+// File: backend/src/providers/youtubeCaption.provider.js
+
+import axios from "axios";
+
+// ISO 8601 Duration Parser (PT4M13S -> seconds)
+function parseIsoDuration(duration = "") {
+  const match = duration.match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);
+  if (!match) return 0;
+  const hours = parseInt(match[1] || 0, 10);
+  const minutes = parseInt(match[2] || 0, 10);
+  const seconds = parseInt(match[3] || 0, 10);
+  return hours * 3600 + minutes * 60 + seconds;
+}
+
+// STEP 1: Official Google YouTube Data API v3 Engine (10,000 Free Units Daily, 0% Blocks)
+// File: backend/src/providers/youtubeCaption.provider.js
+
+import axios from "axios";
+
+// ISO 8601 Duration Parser (PT4M13S -> seconds)
+function parseIsoDuration(duration = "") {
+  const match = duration.match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);
+  if (!match) return 0;
+  const hours = parseInt(match[1] || 0, 10);
+  const minutes = parseInt(match[2] || 0, 10);
+  const seconds = parseInt(match[3] || 0, 10);
+  return hours * 3600 + minutes * 60 + seconds;
+}
+
+// STEP 1: Official Google YouTube Data API v3 Engine (10,000 Free Units Daily, 0% Blocks)
 async function fetchVideoInfo(videoUrl) {
   const videoId = extractYouTubeId(videoUrl);
   if (!videoId) throw new Error("Invalid YouTube video URL");
 
-  console.log(`⚡ [MIRROR NETWORK] Fetching captions & metadata for ID: ${videoId}...`);
+  const apiKey = process.env.YOUTUBE_API_KEY;
+  if (!apiKey) {
+    throw new Error("YOUTUBE_API_KEY is missing in environment variables.");
+  }
 
-  const mirrors = [
-    "https://yewtu.be",
-    "https://invidious.flokinet.to",
-    "https://invidious.nerdvpn.de",
-    "https://inv.nadeko.net",
-  ];
+  console.log(`⚡ [OFFICIAL GOOGLE API] Querying YouTube Data API v3 for ID: ${videoId}...`);
 
-  let videoData = null;
-  let activeMirror = null;
+  try {
+    // 1. Fetch Official Video Metadata
+    const videoRes = await axios.get("https://www.googleapis.com/youtube/v3/videos", {
+      params: {
+        part: "snippet,contentDetails",
+        id: videoId,
+        key: apiKey,
+      },
+      timeout: 8000,
+    });
 
-  for (const mirror of mirrors) {
-    try {
-      const res = await fetch(`${mirror}/api/v1/videos/${videoId}`, {
-        headers: { "Accept": "application/json" },
-        signal: AbortSignal.timeout(8000),
-      });
+    const item = videoRes.data?.items?.[0];
+    if (!item) {
+      throw new Error("Video not found or is private/removed on YouTube.");
+    }
 
-      if (res.ok) {
-        videoData = await res.json();
-        activeMirror = mirror;
-        console.log(`✅ [MIRROR SUCCESS] Connected to unblocked node: ${mirror}`);
-        break;
+    const title = item.snippet?.title || "YouTube Video";
+    const duration = parseIsoDuration(item.contentDetails?.duration);
+    const spokenLang = (item.snippet?.defaultAudioLanguage || item.snippet?.defaultLanguage || "en").toLowerCase().split("-")[0];
+
+    console.log(`✅ [OFFICIAL GOOGLE API] Title: "${title.slice(0, 40)}..." | Duration: ${duration}s | Spoken: ${spokenLang}`);
+
+    // 2. Fetch Official Caption Tracks
+    const captionsRes = await axios.get("https://www.googleapis.com/youtube/v3/captions", {
+      params: {
+        part: "snippet",
+        videoId: videoId,
+        key: apiKey,
+      },
+      timeout: 8000,
+    });
+
+    const captionItems = captionsRes.data?.items || [];
+    const subtitles = {};
+    const automatic_captions = {};
+
+    console.log(`📋 [OFFICIAL GOOGLE API] Found ${captionItems.length} official caption tracks.`);
+
+    captionItems.forEach((c) => {
+      const lang = (c.snippet?.language || "en").toLowerCase().split("-")[0];
+      const isAuto = c.snippet?.trackKind === "ASR";
+      // Official timedtext CDN endpoint (Never blocked when language is known)
+      const vttUrl = `https://www.youtube.com/api/timedtext?v=${videoId}&lang=${lang}&fmt=vtt`;
+
+      if (isAuto) {
+        automatic_captions[lang] = [{ ext: "vtt", url: vttUrl }];
+      } else {
+        subtitles[lang] = [{ ext: "vtt", url: vttUrl }];
       }
-    } catch (_) {
-      console.log(`⚠️ [MIRROR SKIP] ${mirror} slow, trying next node...`);
-    }
+    });
+
+    return {
+      id: videoId,
+      title,
+      duration,
+      language: spokenLang,
+      subtitles,
+      automatic_captions,
+    };
+
+  } catch (err) {
+    const errorMsg = err.response?.data?.error?.message || err.message;
+    console.error(`❌ [OFFICIAL GOOGLE API ERROR]:`, errorMsg);
+    throw new Error(`Google API: ${errorMsg}`);
   }
-
-  if (!videoData) {
-    throw new Error("All mirror networks busy. YouTube 429 active.");
-  }
-
-  const subtitles = {};
-  const automatic_captions = {};
-
-  (videoData.captions || []).forEach((c) => {
-    const lang = c.languageCode || "en";
-    const vttUrl = `${activeMirror}${c.url}`;
-    if (c.label?.toLowerCase().includes("auto")) {
-      automatic_captions[lang] = [{ ext: "vtt", url: vttUrl }];
-    } else {
-      subtitles[lang] = [{ ext: "vtt", url: vttUrl }];
-    }
-  });
-
-  return {
-    id: videoId,
-    title: videoData.title,
-    duration: Number(videoData.lengthSeconds) || 0,
-    language: videoData.captions?.[0]?.languageCode || "en",
-    subtitles,
-    automatic_captions,
-  };
 }
 // =============================================================================
 // Track analysis: asli (original) tracks hi chuno, auto-translations nahi
