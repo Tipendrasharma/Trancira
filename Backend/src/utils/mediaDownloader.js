@@ -18,56 +18,88 @@ function getYouTubeId(url = "") {
 }
 
 // Fallback: Piped & Invidious High-Speed Audio Stream Resolvers (Unblocked by YouTube)
+// Fallback: Cobalt & Invidious Audio Stream Resolvers (Active & Unblocked)
 async function downloadViaStreamGateway(videoId, outputPath) {
   console.log(`⚡ [FALLBACK GATEWAY] Resolving audio stream for ID: ${videoId}...`);
 
-  const gateways = [
-    `https://pipedapi.kavin.rocks/streams/${videoId}`,
-    `https://api.piped.privacydev.net/streams/${videoId}`,
-    `https://pipedapi.leptons.xyz/streams/${videoId}`,
+  // 1. Try Cobalt API first
+  try {
+    const cobaltRes = await axios.post(
+      "https://api.cobalt.tools/",
+      {
+        url: `https://www.youtube.com/watch?v=${videoId}`,
+        downloadMode: "audio",
+        audioFormat: "mp3",
+      },
+      {
+        headers: { Accept: "application/json", "Content-Type": "application/json" },
+        timeout: 12000,
+      }
+    );
+
+    if (cobaltRes.data?.url) {
+      console.log(`✅ [FALLBACK GATEWAY] Audio stream URL acquired from Cobalt!`);
+      const writer = fs.createWriteStream(outputPath);
+      const streamRes = await axios({
+        url: cobaltRes.data.url,
+        method: "GET",
+        responseType: "stream",
+        timeout: 30000,
+      });
+
+      return new Promise((resolve, reject) => {
+        streamRes.data.pipe(writer);
+        writer.on("finish", () => {
+          console.log(`✅ [FALLBACK GATEWAY] Audio stream downloaded to: ${outputPath}`);
+          resolve(outputPath);
+        });
+        writer.on("error", (err) => {
+          fs.unlink(outputPath, () => {});
+          reject(err);
+        });
+      });
+    }
+  } catch (cobaltErr) {
+    console.log(`⚠️ [COBALT SKIP] Cobalt failed, trying Invidious mirrors...`);
+  }
+
+  // 2. Try Invidious Mirror API
+  const invidiousInstances = [
+    `https://inv.nadeko.net/api/v1/videos/${videoId}`,
+    `https://invidious.nerdvpn.de/api/v1/videos/${videoId}`,
   ];
 
-  let audioUrl = null;
-
-  for (const gateway of gateways) {
+  for (const instance of invidiousInstances) {
     try {
-      const res = await axios.get(gateway, { timeout: 8000 });
-      if (res.data?.audioStreams && res.data.audioStreams.length > 0) {
-        // Highest bitrate audio stream
-        const sorted = res.data.audioStreams.sort((a, b) => (b.bitrate || 0) - (a.bitrate || 0));
-        audioUrl = sorted[0].url;
-        console.log(`✅ [FALLBACK GATEWAY] Audio stream URL acquired from: ${new URL(gateway).hostname}`);
-        break;
+      const res = await axios.get(instance, { timeout: 8000 });
+      const formats = res.data?.adaptiveFormats || [];
+      const audio = formats.find((f) => f.type?.includes("audio"));
+
+      if (audio?.url) {
+        console.log(`✅ [FALLBACK GATEWAY] Audio stream acquired from Invidious!`);
+        const writer = fs.createWriteStream(outputPath);
+        const streamRes = await axios({
+          url: audio.url,
+          method: "GET",
+          responseType: "stream",
+          timeout: 30000,
+        });
+
+        return new Promise((resolve, reject) => {
+          streamRes.data.pipe(writer);
+          writer.on("finish", () => resolve(outputPath));
+          writer.on("error", (err) => {
+            fs.unlink(outputPath, () => {});
+            reject(err);
+          });
+        });
       }
-    } catch (err) {
-      console.log(`⚠️ [GATEWAY SKIP] ${new URL(gateway).hostname} failed, trying next...`);
+    } catch (_) {
+      // next
     }
   }
 
-  if (!audioUrl) {
-    throw new Error("Unable to resolve audio stream from fallback gateways.");
-  }
-
-  // Stream directly to disk
-  const writer = fs.createWriteStream(outputPath);
-  const streamRes = await axios({
-    url: audioUrl,
-    method: "GET",
-    responseType: "stream",
-    timeout: 30000,
-  });
-
-  return new Promise((resolve, reject) => {
-    streamRes.data.pipe(writer);
-    writer.on("finish", () => {
-      console.log(`✅ [FALLBACK GATEWAY] Audio stream downloaded to: ${outputPath}`);
-      resolve(outputPath);
-    });
-    writer.on("error", (err) => {
-      fs.unlink(outputPath, () => {});
-      reject(err);
-    });
-  });
+  throw new Error("Unable to resolve audio stream from any fallback gateway.");
 }
 
 /**
