@@ -247,73 +247,67 @@ function commonArgs(withClients) {
 }
 // STEP 1: metadata (language, duration, saare caption tracks + unke URLs)
 // STEP 1: Direct YouTube Metadata & Subtitle Discovery (0% Bot Block, 1-Second ₹0 Cost)
+
+
 async function fetchVideoInfo(videoUrl) {
   const videoId = extractYouTubeId(videoUrl);
   if (!videoId) throw new Error("Invalid YouTube video URL");
 
-  console.log(`⚡ [DIRECT CAPTION ENGINE] Checking YouTube public subtitle tracks for ID: ${videoId}...`);
+  console.log(`⚡ [MIRROR NETWORK] Fetching captions & metadata for ID: ${videoId}...`);
 
-  try {
-    const res = await fetch(`https://www.youtube.com/watch?v=${videoId}`, {
-      headers: {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-        "Accept-Language": "en-US,en;q=0.9,hi;q=0.8",
-      },
-      signal: AbortSignal.timeout(10000),
-    });
+  const mirrors = [
+    "https://yewtu.be",
+    "https://invidious.flokinet.to",
+    "https://invidious.nerdvpn.de",
+    "https://inv.nadeko.net",
+  ];
 
-    const html = await res.text();
-    const marker = "ytInitialPlayerResponse = ";
-    const startIdx = html.indexOf(marker);
+  let videoData = null;
+  let activeMirror = null;
 
-    if (startIdx === -1) {
-      throw new Error("Unable to parse YouTube player data");
-    }
+  for (const mirror of mirrors) {
+    try {
+      const res = await fetch(`${mirror}/api/v1/videos/${videoId}`, {
+        headers: { "Accept": "application/json" },
+        signal: AbortSignal.timeout(8000),
+      });
 
-    const jsonStart = startIdx + marker.length;
-    const endIdx = html.indexOf(";</script>", jsonStart);
-    const jsonStr = html.substring(jsonStart, endIdx !== -1 ? endIdx : html.indexOf(";\n", jsonStart));
-    const playerResponse = JSON.parse(jsonStr);
-
-    const captionTracks = playerResponse?.captions?.playerCaptionsTracklistRenderer?.captionTracks || [];
-    const videoDetails = playerResponse?.videoDetails || {};
-
-    const subtitles = {};
-    const automatic_captions = {};
-
-    captionTracks.forEach((track) => {
-      const lang = track.languageCode;
-      const vttUrl = `${track.baseUrl}&fmt=vtt`;
-
-      if (track.kind === "asr") {
-        automatic_captions[lang] = [{ ext: "vtt", url: vttUrl }];
-      } else {
-        subtitles[lang] = [{ ext: "vtt", url: vttUrl }];
+      if (res.ok) {
+        videoData = await res.json();
+        activeMirror = mirror;
+        console.log(`✅ [MIRROR SUCCESS] Connected to unblocked node: ${mirror}`);
+        break;
       }
-    });
-
-    console.log(`✅ [DIRECT CAPTION ENGINE] Successfully found ${captionTracks.length} public subtitle track(s)!`);
-
-    return {
-      id: videoId,
-      title: videoDetails.title,
-      duration: Number(videoDetails.lengthSeconds) || 0,
-      language: captionTracks[0]?.languageCode || "en",
-      is_live: Boolean(videoDetails.isLiveContent),
-      live_status: videoDetails.isLiveContent ? "is_live" : "was_live",
-      subtitles,
-      automatic_captions,
-    };
-
-  } catch (err) {
-    console.warn(`⚠️ [DIRECT CAPTIONS FAILED]: ${err.message}. Trying yt-dlp fallback...`);
-    const { stdout } = await execFileAsync(
-      CONFIG.YTDLP_PATH,
-      ["--skip-download", "--dump-single-json", "--no-playlist", videoUrl],
-      { timeout: CONFIG.META_TIMEOUT_MS }
-    );
-    return JSON.parse(stdout);
+    } catch (_) {
+      console.log(`⚠️ [MIRROR SKIP] ${mirror} slow, trying next node...`);
+    }
   }
+
+  if (!videoData) {
+    throw new Error("All mirror networks busy. YouTube 429 active.");
+  }
+
+  const subtitles = {};
+  const automatic_captions = {};
+
+  (videoData.captions || []).forEach((c) => {
+    const lang = c.languageCode || "en";
+    const vttUrl = `${activeMirror}${c.url}`;
+    if (c.label?.toLowerCase().includes("auto")) {
+      automatic_captions[lang] = [{ ext: "vtt", url: vttUrl }];
+    } else {
+      subtitles[lang] = [{ ext: "vtt", url: vttUrl }];
+    }
+  });
+
+  return {
+    id: videoId,
+    title: videoData.title,
+    duration: Number(videoData.lengthSeconds) || 0,
+    language: videoData.captions?.[0]?.languageCode || "en",
+    subtitles,
+    automatic_captions,
+  };
 }
 // =============================================================================
 // Track analysis: asli (original) tracks hi chuno, auto-translations nahi

@@ -19,87 +19,59 @@ function getYouTubeId(url = "") {
 
 // Fallback: Piped & Invidious High-Speed Audio Stream Resolvers (Unblocked by YouTube)
 // Fallback: Cobalt & Invidious Audio Stream Resolvers (Active & Unblocked)
+// File: backend/src/utils/mediaDownloader.js
+
 async function downloadViaStreamGateway(videoId, outputPath) {
-  console.log(`⚡ [FALLBACK GATEWAY] Resolving audio stream for ID: ${videoId}...`);
+  console.log(`⚡ [AUDIO GATEWAY] Resolving audio stream for ID: ${videoId}...`);
 
-  // 1. Try Cobalt API first
-  try {
-    const cobaltRes = await axios.post(
-      "https://api.cobalt.tools/",
-      {
-        url: `https://www.youtube.com/watch?v=${videoId}`,
-        downloadMode: "audio",
-        audioFormat: "mp3",
-      },
-      {
-        headers: { Accept: "application/json", "Content-Type": "application/json" },
-        timeout: 12000,
-      }
-    );
-
-    if (cobaltRes.data?.url) {
-      console.log(`✅ [FALLBACK GATEWAY] Audio stream URL acquired from Cobalt!`);
-      const writer = fs.createWriteStream(outputPath);
-      const streamRes = await axios({
-        url: cobaltRes.data.url,
-        method: "GET",
-        responseType: "stream",
-        timeout: 30000,
-      });
-
-      return new Promise((resolve, reject) => {
-        streamRes.data.pipe(writer);
-        writer.on("finish", () => {
-          console.log(`✅ [FALLBACK GATEWAY] Audio stream downloaded to: ${outputPath}`);
-          resolve(outputPath);
-        });
-        writer.on("error", (err) => {
-          fs.unlink(outputPath, () => {});
-          reject(err);
-        });
-      });
-    }
-  } catch (cobaltErr) {
-    console.log(`⚠️ [COBALT SKIP] Cobalt failed, trying Invidious mirrors...`);
-  }
-
-  // 2. Try Invidious Mirror API
-  const invidiousInstances = [
-    `https://inv.nadeko.net/api/v1/videos/${videoId}`,
-    `https://invidious.nerdvpn.de/api/v1/videos/${videoId}`,
+  const mirrors = [
+    "https://yewtu.be",
+    "https://invidious.flokinet.to",
+    "https://invidious.nerdvpn.de",
+    "https://inv.nadeko.net",
   ];
 
-  for (const instance of invidiousInstances) {
+  let audioUrl = null;
+
+  for (const mirror of mirrors) {
     try {
-      const res = await axios.get(instance, { timeout: 8000 });
+      const res = await axios.get(`${mirror}/api/v1/videos/${videoId}`, { timeout: 8000 });
       const formats = res.data?.adaptiveFormats || [];
-      const audio = formats.find((f) => f.type?.includes("audio"));
+      const audio = formats.find((f) => f.type?.includes("audio/mp4") || f.type?.includes("audio"));
 
       if (audio?.url) {
-        console.log(`✅ [FALLBACK GATEWAY] Audio stream acquired from Invidious!`);
-        const writer = fs.createWriteStream(outputPath);
-        const streamRes = await axios({
-          url: audio.url,
-          method: "GET",
-          responseType: "stream",
-          timeout: 30000,
-        });
-
-        return new Promise((resolve, reject) => {
-          streamRes.data.pipe(writer);
-          writer.on("finish", () => resolve(outputPath));
-          writer.on("error", (err) => {
-            fs.unlink(outputPath, () => {});
-            reject(err);
-          });
-        });
+        audioUrl = audio.url;
+        console.log(`✅ [AUDIO GATEWAY] Audio stream acquired from: ${mirror}`);
+        break;
       }
     } catch (_) {
-      // next
+      // try next
     }
   }
 
-  throw new Error("Unable to resolve audio stream from any fallback gateway.");
+  if (!audioUrl) {
+    throw new Error("Unable to resolve audio stream from mirror network.");
+  }
+
+  const writer = fs.createWriteStream(outputPath);
+  const streamRes = await axios({
+    url: audioUrl,
+    method: "GET",
+    responseType: "stream",
+    timeout: 45000,
+  });
+
+  return new Promise((resolve, reject) => {
+    streamRes.data.pipe(writer);
+    writer.on("finish", () => {
+      console.log(`✅ [AUDIO GATEWAY] Audio downloaded to: ${outputPath}`);
+      resolve(outputPath);
+    });
+    writer.on("error", (err) => {
+      fs.unlink(outputPath, () => {});
+      reject(err);
+    });
+  });
 }
 
 /**
