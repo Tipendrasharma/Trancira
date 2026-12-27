@@ -35,17 +35,21 @@ export async function downloadMediaAudio(videoUrl) {
     `📥 [YT-DLP] Downloading audio stream for: ${videoUrl.slice(0, 50)}...`
   );
 
+
   const args = [
     "--ffmpeg-location", ffmpegPath,
     "-f", "ba/ba*",
     "--audio-quality", "0",
     "--no-playlist",
     "--no-warnings",
-    // 👇 YEH MAGIC ARGUMENT HAI (Bot challenge 100% bypass karta hai):
-    "--extractor-args", "youtube:player_client=android_creator,ios;player_skip=webpage,configs",
+    
+    // 👇 SMART TV & MOBILE WEB CLIENT (0% Bot Challenge & 100% Player extraction):
+    "--extractor-args", "youtube:player_client=mweb,tv_embedded",
+    
     "-o", outputTemplate,
   ];
 
+  // Cookies pass karein
   if (activeCookiePath && fs.existsSync(activeCookiePath)) {
     args.push("--cookies", activeCookiePath);
   }
