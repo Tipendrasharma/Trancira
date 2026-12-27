@@ -15,7 +15,7 @@ const CONFIG = {
   TEMP_DIR: path.resolve('uploads'),
   META_TIMEOUT_MS: 25000,
   SUB_TIMEOUT_MS: 30000,
-  PLAYER_CLIENTS: 'web,mweb',
+PLAYER_CLIENTS: 'android_creator,ios',
 
   // Kaun si spoken languages ke captions free me use karne hain. '*' = koi bhi language.
   ALLOWED_LANGS: (process.env.CAPTION_ALLOWED_LANGS || 'hi,en').split(',').map((s) => s.trim().toLowerCase()),
@@ -245,7 +245,9 @@ function commonArgs(withClients) {
     }
   }
 
-  if (withClients) args.push('--extractor-args', `youtube:player_client=${CONFIG.PLAYER_CLIENTS}`);
+ if (withClients) {
+  args.push('--extractor-args', `youtube:player_client=${CONFIG.PLAYER_CLIENTS};player_skip=webpage,configs`);
+}
   return args;
 }
 // STEP 1: metadata (language, duration, saare caption tracks + unke URLs)

@@ -41,21 +41,16 @@ export async function downloadMediaAudio(videoUrl) {
     "--audio-quality", "0",
     "--no-playlist",
     "--no-warnings",
+    // 👇 YEH MAGIC ARGUMENT HAI (Bot challenge 100% bypass karta hai):
+    "--extractor-args", "youtube:player_client=android_creator,ios;player_skip=webpage,configs",
     "-o", outputTemplate,
   ];
 
-  // 2. Cookie & Player Client Fix:
   if (activeCookiePath && fs.existsSync(activeCookiePath)) {
-    console.log(`🍪 [YT-DLP] Using writable cookies at: ${activeCookiePath}`);
     args.push("--cookies", activeCookiePath);
-    // Browser cookies ke sath 'web,mweb' match hota hai
-    args.push("--extractor-args", "youtube:player_client=web,mweb");
-  } else {
-    args.push("--extractor-args", "youtube:player_client=android,ios");
   }
 
   args.push(videoUrl);
-
   try {
     await execFileAsync(ytDlpPath, args, {
       timeout: 180000,
