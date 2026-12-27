@@ -24,20 +24,25 @@ export async function downloadMediaAudio(videoUrl) {
     `📥 [YT-DLP] Downloading audio stream for: ${videoUrl.slice(0, 50)}...`
   );
 
-const args = [
-  "--ffmpeg-location", ffmpegPath,
+  const args = [
+    "--ffmpeg-location", ffmpegPath,
+    "--extractor-args", "youtube:player_client=ios,android",
+    "-f", "ba/ba*",
+    "--audio-quality", "0",
+    "--no-playlist",
+    "--no-warnings",
+    "-o", outputTemplate,
+  ];
 
-  // 👇 Mobile Client Emulation (YouTube bot block bypass karne ke liye)
-  "--extractor-args", "youtube:player_client=ios,android",
+  // 👇 YEH 3 LINES ADD KAREIN: Render Cookies check
+  const cookiePath = process.env.YTDLP_COOKIES || "./cookies.txt";
+  if (fs.existsSync(cookiePath)) {
+    args.push("--cookies", cookiePath);
+    console.log(`🍪 [YT-DLP] Using authenticated cookies from: ${cookiePath}`);
+  }
 
-  "-f", "ba/ba*", // best audio fallback
-  "--audio-quality", "0",
-  "--no-playlist",
-  "--no-warnings",
+  args.push(videoUrl);
 
-  "-o", outputTemplate,
-  videoUrl,
-];
 
   try {
     // 👇 Ab ye seedha upar wale binaries.js ke path ko use karega!
