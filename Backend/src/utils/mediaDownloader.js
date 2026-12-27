@@ -24,21 +24,20 @@ export async function downloadMediaAudio(videoUrl) {
     `📥 [YT-DLP] Downloading audio stream for: ${videoUrl.slice(0, 50)}...`
   );
 
-  const args = [
-    "--ffmpeg-location",
-    ffmpegPath,
-    "-f",
-    "bestaudio[ext=m4a]/bestaudio/best",
-    "--audio-quality",
-    "0",
-    "--no-playlist",
-    "--no-warnings",
-    "--user-agent",
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
-    "-o",
-    outputTemplate,
-    videoUrl,
-  ];
+const args = [
+  "--ffmpeg-location", ffmpegPath,
+
+  // 👇 Mobile Client Emulation (YouTube bot block bypass karne ke liye)
+  "--extractor-args", "youtube:player_client=ios,android",
+
+  "-f", "ba/ba*", // best audio fallback
+  "--audio-quality", "0",
+  "--no-playlist",
+  "--no-warnings",
+
+  "-o", outputTemplate,
+  videoUrl,
+];
 
   try {
     // 👇 Ab ye seedha upar wale binaries.js ke path ko use karega!

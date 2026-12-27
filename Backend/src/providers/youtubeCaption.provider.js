@@ -15,7 +15,7 @@ const CONFIG = {
   TEMP_DIR: path.resolve('uploads'),
   META_TIMEOUT_MS: 25000,
   SUB_TIMEOUT_MS: 30000,
-  PLAYER_CLIENTS: process.env.YT_PLAYER_CLIENTS || 'android,web',
+PLAYER_CLIENTS: process.env.YT_PLAYER_CLIENTS || 'ios,android',
 
   // Kaun si spoken languages ke captions free me use karne hain. '*' = koi bhi language.
   ALLOWED_LANGS: (process.env.CAPTION_ALLOWED_LANGS || 'hi,en').split(',').map((s) => s.trim().toLowerCase()),
