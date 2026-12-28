@@ -99,28 +99,23 @@ async function generateTranscriptService({ file, body, user }) {
 
       return { success: true, transcript };
     }
-
-    // CASE 2: VIDEO URL (YouTube, Insta, FB, TikTok)
+// CASE 2: VIDEO URL (YouTube Instant Subtitle Engine)
     if (body.videoUrl) {
       let transcriptData = null;
 
-      // YouTube Captions (Always 1s, ₹0 Cost)
+      // 1. YouTube "Show transcript" extraction (1s, ₹0 Cost)
       if (isYouTubeUrl(body.videoUrl)) {
         transcriptData = await getYouTubeCaptions(body.videoUrl);
       }
 
-      // Fallback
+      // 2. Agar video me transcript nahi hai: Clean friendly error (No 500 crash!)
       if (!transcriptData) {
-        downloadedAudioPath = await downloadMediaAudio(body.videoUrl);
-        transcriptData = await runLargeFileTranscription({
-          mediaPath: downloadedAudioPath,
-          language: body.language,
-          provider: requestedProvider,
-          prompt: body.prompt,
-        });
+        throw new Error(
+          "This YouTube video has no transcript available. Please upload the audio/video file directly below to transcribe with Groq AI Turbo!"
+        );
       }
 
-      const finalTitle = body.title || body.videoUrl;
+      const finalTitle = transcriptData.title || body.title || body.videoUrl;
 
       const transcript = await Transcript.create({
         user: userId,
