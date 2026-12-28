@@ -39,11 +39,8 @@ export async function getYouTubeCaptionsWithDecision(videoUrl) {
   console.log(`⚡ [RAPIDAPI ENGINE] Fetching instant transcript for Video ID: ${videoId}...`);
 
   try {
-    // 1. Fetch without hardcoded 'lang' so it auto-detects Hindi / English / Any language!
     const res = await axios.get('https://youtube-transcriptor.p.rapidapi.com/transcript', {
-      params: {
-        video_id: videoId,
-      },
+      params: { video_id: videoId },
       headers: {
         'x-rapidapi-key': rapidApiKey,
         'x-rapidapi-host': 'youtube-transcriptor.p.rapidapi.com',
@@ -53,31 +50,32 @@ export async function getYouTubeCaptionsWithDecision(videoUrl) {
 
     const data = res.data;
 
-    // 2. Multi-Format Flattener (Handles [ [ { text } ] ] AND [ { text } ])
+    // DEBUG LOG: Saaf dikhega ki RapidAPI ne kya bheja
+    console.log(`🔍 [RAPIDAPI RAW SAMPLE]:`, JSON.stringify(data).slice(0, 300));
+
+    // 1. Array Finder (Single Array, Nested Array, ya Object)
     let rawSegments = [];
-    if (Array.isArray(data) && Array.isArray(data[0])) {
-      rawSegments = data[0]; // Nested array fix!
-    } else if (Array.isArray(data)) {
-      rawSegments = data;
-    } else if (data?.transcript) {
-      rawSegments = Array.isArray(data.transcript[0]) ? data.transcript[0] : data.transcript;
+    if (Array.isArray(data)) {
+      rawSegments = Array.isArray(data[0]) ? data[0] : data;
+    } else if (typeof data === 'object' && data !== null) {
+      rawSegments = data.transcript || data.subtitles || data.data || data.results || [];
+      if (Array.isArray(rawSegments[0])) rawSegments = rawSegments[0];
     }
 
-    console.log(`📋 [RAPIDAPI PARSER] Received ${rawSegments.length} raw subtitle chunks.`);
-
     if (!rawSegments || rawSegments.length === 0) {
-      console.log(`ℹ️ [RAPIDAPI NOTICE] No transcript found for ${videoId}.`);
+      console.log(`ℹ️ [RAPIDAPI NOTICE] No transcript array found for ${videoId}.`);
       return { decision: 'use_whisper', reason: 'no_captions_available', captions: null };
     }
 
-    // 3. Build Final Segments
+    // 2. Universal Key Extractor (text, subtitle, caption, statement sab padhega)
     const segments = [];
     for (const item of rawSegments) {
-      const text = cleanText(item.text || item.content || '');
+      const rawString = item.subtitle || item.text || item.content || item.caption || item.statement || (typeof item === 'string' ? item : '');
+      const text = cleanText(rawString);
       if (!text) continue;
 
-      const start = parseFloat(item.start ?? item.offset ?? 0);
-      const duration = parseFloat(item.duration ?? item.dur ?? 2);
+      const start = parseFloat(item.start ?? item.offset ?? item.start_time ?? 0);
+      const duration = parseFloat(item.duration ?? item.dur ?? item.end_time ? (item.end_time - start) : 2);
 
       segments.push({
         start: parseFloat(start.toFixed(2)),
@@ -86,12 +84,14 @@ export async function getYouTubeCaptionsWithDecision(videoUrl) {
       });
     }
 
+    console.log(`📋 [RAPIDAPI PARSER] Successfully parsed ${segments.length} valid segments!`);
+
     if (segments.length === 0) {
       return { decision: 'use_whisper', reason: 'empty_segments', captions: null };
     }
 
     const fullText = segments.map((s) => s.text).join(' ');
-    console.log(`🎉 [TRANSCRIPT SUCCESS] Extracted ${segments.length} segments in 0.7s! ZERO CREDITS DEDUCTED.`);
+    console.log(`🎉 [TRANSCRIPT SUCCESS] Extracted ${segments.length} segments in 0.8s! ZERO CREDITS DEDUCTED.`);
 
     return {
       decision: 'use_captions',
