@@ -4,7 +4,6 @@ import Transcript from "../models/transcript.model.js";
 import fs from "fs/promises";
 import mongoose from "mongoose";
 import { runLargeFileTranscription } from "./transcript.engine.js";
-import { downloadMediaAudio } from "../utils/mediaDownloader.js";
 import { generateSRT, generateVTT } from "../utils/subtitle.utils.js";
 import {
   isYouTubeUrl,
@@ -100,18 +99,19 @@ async function generateTranscriptService({ file, body, user }) {
       return { success: true, transcript };
     }
 // CASE 2: VIDEO URL (YouTube Instant Subtitle Engine)
+  // CASE 2: VIDEO URL (YouTube Instant Subtitle Engine)
     if (body.videoUrl) {
       let transcriptData = null;
 
-      // 1. YouTube "Show transcript" extraction (1s, ₹0 Cost)
+      // 1. Fetch via RapidAPI Engine (1s, ₹0 Cost)
       if (isYouTubeUrl(body.videoUrl)) {
         transcriptData = await getYouTubeCaptions(body.videoUrl);
       }
 
-      // 2. Agar video me transcript nahi hai: Clean friendly error (No 500 crash!)
+      // 2. Agar video me transcript nahi hai: Clean friendly error
       if (!transcriptData) {
         throw new Error(
-          "This YouTube video has no transcript available. Please upload the audio/video file directly below to transcribe with Groq AI Turbo!"
+          "This YouTube video does not have transcript available. Please upload the audio/video file directly to transcribe via Groq AI Turbo!"
         );
       }
 
@@ -130,18 +130,7 @@ async function generateTranscriptService({ file, body, user }) {
         segments: transcriptData.segments,
       });
 
-      // Deduct only if Groq was actually used (Captions = Free)
-      if (requestedProvider === 'groq' && transcriptData.provider !== 'youtube-captions') {
-        await deductUserCredits({
-          user,
-          durationSeconds: transcriptData.duration || 60,
-          transcriptId: transcript._id,
-          fileName: body.videoUrl,
-        });
-      } else {
-        console.log("⚡ Zero credits deducted (Free Engine or YouTube Captions used).");
-      }
-
+      console.log("⚡ Zero credits deducted (YouTube Captions used).");
       return { success: true, transcript };
     }
   } finally {
